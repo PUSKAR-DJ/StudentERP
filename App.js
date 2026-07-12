@@ -12,12 +12,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabaseClient';
 import LoginScreen from './screens/LoginScreen';
 import ForceResetPasswordScreen from './screens/ForceResetPasswordScreen';
 import HomePlaceholder from './screens/HomePlaceholder';
+import StudentHomeScreen from './screens/StudentHomeScreen';
 
-export default function App() {
+function AppContent() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [role, setRole] = useState(null);
@@ -120,6 +122,10 @@ export default function App() {
     );
   }
 
+  if (role === 'student') {
+    return <StudentHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+  }
+
   return <HomePlaceholder role={role} fullName={profile?.full_name} />;
 }
 
@@ -130,4 +136,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#0f1115',
   },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#0f1115',
+  },
 });
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <AppContent />
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
