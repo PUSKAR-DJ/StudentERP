@@ -28,15 +28,15 @@ export default function App() {
   // ForceResetPasswordScreen) and overwrites correct state with stale data.
   const fetchIdRef = React.useRef(0);
 
+  // Prevents the SAME user's profile/role from being fetched twice when
+  // both getSession() and onAuthStateChange fire near-simultaneously.
+  const lastFetchedUserIdRef = React.useRef(null);
+
   useEffect(() => {
-    // Fast path: read whatever session is already persisted, immediately.
-    // Safe to run alongside the subscription below now that
-    // loadProfileAndRole() discards stale results via fetchIdRef —
-    // whichever call actually finishes last wins, no race.
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session) {
-        loadProfileAndRole(session.user.id);
+        maybeLoadProfileAndRole(session.user.id);
       } else {
         setInitializing(false);
       }
@@ -47,8 +47,9 @@ export default function App() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session) {
-        loadProfileAndRole(session.user.id);
+        maybeLoadProfileAndRole(session.user.id);
       } else {
+        lastFetchedUserIdRef.current = null;
         setProfile(null);
         setRole(null);
         setInitializing(false);
@@ -58,47 +59,37 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  function maybeLoadProfileAndRole(userId) {
+    if (lastFetchedUserIdRef.current === userId) return; // already loaded/loading, skip
+    lastFetchedUserIdRef.current = userId;
+    loadProfileAndRole(userId);
+  }
+
   async function loadProfileAndRole(userId) {
     setInitializing(true);
 
-    // Mark this call as the latest. Any earlier in-flight call will see
-    // its own id no longer matches fetchIdRef.current when it resolves,
-    // and will discard its (now stale) result instead of applying it.
     const thisFetchId = ++fetchIdRef.current;
 
-    const { data: profileData, error: profileErr } = await supabase
+    // Single request instead of two: embeds user_roles -> roles(name)
+    // via the foreign key on user_roles.user_id, cutting this from two
+    // sequential round-trips down to one.
+    const { data, error } = await supabase
       .from('profiles')
-      .select('full_name, must_reset_password')
+      .select('full_name, must_reset_password, user_roles(roles(name))')
       .eq('id', userId)
       .single();
 
-    if (thisFetchId !== fetchIdRef.current) return; // a newer fetch superseded this one
+    if (thisFetchId !== fetchIdRef.current) return; // superseded by a newer fetch
 
-    if (profileErr) {
-      console.error('Failed to load profile:', profileErr.message);
+    if (error) {
+      console.error('Failed to load profile/role:', error.message);
       setInitializing(false);
       return;
     }
 
-    const { data: roleData, error: roleErr } = await supabase
-      .from('user_roles')
-      .select('roles(name)')
-      .eq('user_id', userId);
-
-    if (thisFetchId !== fetchIdRef.current) return; // a newer fetch superseded this one
-
-    if (roleErr) {
-      console.error('Failed to load role:', roleErr.message);
-      setInitializing(false);
-      return;
-    }
-
-    setProfile(profileData);
-    // A user could theoretically hold more than one role row; for now
-    // take the first. Revisit if you actually assign multiple roles
-    // to one login (you said combined duties get separate credentials,
-    // so this should hold as single-role-per-account in practice).
-    setRole(roleData?.[0]?.roles?.name || null);
+    setProfile({ full_name: data.full_name, must_reset_password: data.must_reset_password });
+    // Same single-role-per-account assumption as before.
+    setRole(data.user_roles?.[0]?.roles?.name || null);
     setInitializing(false);
   }
 
