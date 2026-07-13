@@ -21,6 +21,8 @@ import StudentHomeScreen from './screens/StudentHomeScreen';
 import FacultyHomeScreen from './screens/FacultyHomeScreen';
 import AdminHomeScreen from './screens/AdminHomeScreen';
 import ExamCellHomeScreen from './screens/ExamCellHomeScreen';
+import AccountsHomeScreen from './screens/AccountsHomeScreen';
+import HeadHomeScreen from './screens/HeadHomeScreen';
 
 function AppContent() {
   const [session, setSession] = useState(null);
@@ -139,6 +141,14 @@ function AppContent() {
 
   if (role === 'exam_cell') {
     return <ExamCellHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+  }
+
+  if (role === 'accounts') {
+    return <AccountsHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+  }
+
+  if (role === 'head') {
+    return <HeadHomeScreen fullName={profile?.full_name} />;
   }
 
   return <HomePlaceholder role={role} fullName={profile?.full_name} />;
