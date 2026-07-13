@@ -102,14 +102,34 @@ export default function FacultyAttendanceScreen({ userId, departmentId, sessionI
     try {
       // student_sessions RLS (ss_select_faculty_scoped) allows this
       // since the caller is faculty assigned to this department.
-      const studentRows = await safeQuery(
+      //
+      // NOTE: student_sessions.student_id -> students.id -> profiles.id
+      // is a two-hop chain, not a direct foreign key from student_sessions
+      // to profiles — PostgREST can't auto-embed across that in one call.
+      // Fetching profiles separately and merging in JS instead.
+      const studentSessionRows = await safeQuery(
         supabase
           .from('student_sessions')
-          .select('student_id, roll_no, profiles(full_name)')
+          .select('student_id, roll_no')
           .eq('department_id', departmentId)
           .eq('session_id', sessionId)
           .order('roll_no')
       );
+
+      const studentIds = (studentSessionRows || []).map((r) => r.student_id);
+      let namesById = {};
+      if (studentIds.length > 0) {
+        const profileRows = await safeQuery(
+          supabase.from('profiles').select('id, full_name').in('id', studentIds)
+        );
+        namesById = Object.fromEntries((profileRows || []).map((p) => [p.id, p.full_name]));
+      }
+
+      const studentRows = (studentSessionRows || []).map((r) => ({
+        student_id: r.student_id,
+        roll_no: r.roll_no,
+        full_name: namesById[r.student_id] || 'Unknown',
+      }));
 
       // Pre-fill with any attendance already marked today for this
       // specific routine, so re-opening the same class doesn't reset
@@ -216,7 +236,7 @@ export default function FacultyAttendanceScreen({ userId, departmentId, sessionI
                 onPress={() => toggleStatus(item.student_id)}
               >
                 <View>
-                  <Text style={styles.studentName}>{item.profiles?.full_name}</Text>
+                  <Text style={styles.studentName}>{item.full_name}</Text>
                   <Text style={styles.studentRoll}>{item.roll_no}</Text>
                 </View>
                 <View style={[styles.statusPill, isPresent ? styles.presentPill : styles.absentPill]}>
