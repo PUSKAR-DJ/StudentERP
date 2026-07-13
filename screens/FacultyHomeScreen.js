@@ -1,10 +1,7 @@
 // screens/FacultyHomeScreen.js
 //
-// Same scope level as StudentHomeScreen for now: proves the Faculty
-// read-path works under RLS (faculty seeing their OWN assigned
-// departments via faculty_departments). Write features — marking
-// attendance, editing syllabus/routine — are a deliberate follow-up,
-// not missing by accident.
+// Faculty home: employee info, assigned departments, and per-department
+// actions — Mark Attendance, Manage Syllabus, Manage Routine.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -18,6 +15,8 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 import FacultyAttendanceScreen from './FacultyAttendanceScreen';
+import FacultySyllabusScreen from './FacultySyllabusScreen';
+import FacultyRoutineScreen from './FacultyRoutineScreen';
 
 export default function FacultyHomeScreen({ userId, fullName }) {
   const [loading, setLoading] = useState(true);
@@ -25,7 +24,10 @@ export default function FacultyHomeScreen({ userId, fullName }) {
   const [employeeId, setEmployeeId] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [currentSessionId, setCurrentSessionId] = useState(null);
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState(null);
+
+  // Navigation state: which sub-screen + which department
+  const [activeScreen, setActiveScreen] = useState(null); // 'attendance' | 'syllabus' | 'routine'
+  const [activeDeptId, setActiveDeptId] = useState(null);
 
   useEffect(() => {
     loadFacultyData();
@@ -36,16 +38,11 @@ export default function FacultyHomeScreen({ userId, fullName }) {
     setErrorMsg(null);
 
     try {
-      // RLS (faculty_select_self policy) already restricts this to the
-      // caller's own row — no .eq('id', userId) needed for correctness,
-      // but harmless to include for clarity/readability.
       const facultyRow = await safeQuery(
         supabase.from('faculty').select('employee_id').eq('id', userId).single()
       );
       setEmployeeId(facultyRow.employee_id);
 
-      // faculty_departments RLS (fd_select_self) restricts this to rows
-      // where faculty_id = auth.uid().
       const deptRows = await safeQuery(
         supabase
           .from('faculty_departments')
@@ -54,9 +51,6 @@ export default function FacultyHomeScreen({ userId, fullName }) {
       );
       setDepartments(deptRows || []);
 
-      // sessions is readable by any authenticated user (sessions_select_
-      // authenticated policy) — needed to know which session "today's
-      // classes" and "current students" should scope to.
       const currentSession = await safeQuery(
         supabase.from('sessions').select('id').eq('is_current', true).single()
       );
@@ -66,6 +60,16 @@ export default function FacultyHomeScreen({ userId, fullName }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  function goBack() {
+    setActiveScreen(null);
+    setActiveDeptId(null);
+  }
+
+  function navigate(screen, deptId) {
+    setActiveScreen(screen);
+    setActiveDeptId(deptId);
   }
 
   if (loading) {
@@ -87,13 +91,34 @@ export default function FacultyHomeScreen({ userId, fullName }) {
     );
   }
 
-  if (selectedDepartmentId) {
+  // Sub-screen routing
+  if (activeScreen === 'attendance' && activeDeptId) {
     return (
       <FacultyAttendanceScreen
         userId={userId}
-        departmentId={selectedDepartmentId}
+        departmentId={activeDeptId}
         sessionId={currentSessionId}
-        onBack={() => setSelectedDepartmentId(null)}
+        onBack={goBack}
+      />
+    );
+  }
+  if (activeScreen === 'syllabus' && activeDeptId) {
+    return (
+      <FacultySyllabusScreen
+        userId={userId}
+        departmentId={activeDeptId}
+        sessionId={currentSessionId}
+        onBack={goBack}
+      />
+    );
+  }
+  if (activeScreen === 'routine' && activeDeptId) {
+    return (
+      <FacultyRoutineScreen
+        userId={userId}
+        departmentId={activeDeptId}
+        sessionId={currentSessionId}
+        onBack={goBack}
       />
     );
   }
@@ -108,7 +133,7 @@ export default function FacultyHomeScreen({ userId, fullName }) {
       </View>
 
       <Text style={styles.sectionTitle}>Assigned Departments</Text>
-      <Text style={styles.hint}>Tap a department to mark attendance</Text>
+      <Text style={styles.hint}>Choose a department then an action</Text>
 
       <FlatList
         data={departments}
@@ -119,21 +144,32 @@ export default function FacultyHomeScreen({ userId, fullName }) {
           </Text>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.deptRow}
-            onPress={() => setSelectedDepartmentId(item.department_id)}
-          >
+          <View style={styles.deptCard}>
             <Text style={styles.deptCode}>{item.departments?.code}</Text>
             <Text style={styles.deptName}>{item.departments?.name}</Text>
-          </TouchableOpacity>
+            <View style={styles.deptActions}>
+              <TouchableOpacity
+                style={styles.actionPill}
+                onPress={() => navigate('attendance', item.department_id)}
+              >
+                <Text style={styles.actionPillText}>📋 Attendance</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionPill}
+                onPress={() => navigate('syllabus', item.department_id)}
+              >
+                <Text style={styles.actionPillText}>📚 Syllabus</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionPill}
+                onPress={() => navigate('routine', item.department_id)}
+              >
+                <Text style={styles.actionPillText}>🗓️ Routine</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         )}
       />
-
-      <View style={styles.comingSoonCard}>
-        <Text style={styles.comingSoonText}>
-          Syllabus editing and routine management coming soon.
-        </Text>
-      </View>
 
       <TouchableOpacity style={styles.signOutButton} onPress={() => supabase.auth.signOut()}>
         <Text style={styles.signOutText}>Sign Out</Text>
@@ -161,16 +197,28 @@ const styles = StyleSheet.create({
   cardLabel: { color: '#888', fontSize: 12 },
   cardValue: { color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 4 },
   sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  hint: { color: '#666', fontSize: 12, marginBottom: 8 },
-  deptRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomColor: '#2a2d35',
-    borderBottomWidth: 1,
+  hint: { color: '#666', fontSize: 12, marginBottom: 12 },
+  deptCard: {
+    backgroundColor: '#1c1f26',
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 12,
   },
-  deptCode: { color: '#3b82f6', fontWeight: '600', width: 90 },
-  deptName: { color: '#ddd', flex: 1 },
+  deptCode: { color: '#3b82f6', fontWeight: '700', fontSize: 15 },
+  deptName: { color: '#ddd', fontSize: 14, marginTop: 2 },
+  deptActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  actionPill: {
+    backgroundColor: '#0f1115',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  actionPillText: { color: '#ccc', fontSize: 13, fontWeight: '500' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 16, fontSize: 15 },
   retryButton: {
@@ -180,13 +228,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   retryText: { color: '#fff', fontWeight: '600' },
-  comingSoonCard: {
-    marginTop: 16,
-    backgroundColor: '#1c1f26',
-    borderRadius: 10,
-    padding: 14,
-  },
-  comingSoonText: { color: '#777', fontSize: 13, textAlign: 'center' },
   signOutButton: {
     marginTop: 16,
     alignSelf: 'center',
