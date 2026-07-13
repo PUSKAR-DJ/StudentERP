@@ -1,10 +1,12 @@
 // screens/StudentHomeScreen.js
 //
-// First real (non-placeholder) role screen. Deliberately kept simple —
-// its job is to prove the whole chain works under a real student
-// session: RLS policy -> supabase-js query -> rendered UI. Everything
-// here relies on RLS to scope data to `student_id = auth.uid()`; there
-// is no manual filtering by identity in this code, the database does it.
+// Student home hub: displays basic session info and links to:
+// - My Attendance
+// - Exam Results
+// - Fee Status
+// - My Profile
+//
+// Relies on RLS to filter backend queries scoped to auth.uid() automatically.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -18,13 +20,18 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 import StudentAttendanceScreen from './StudentAttendanceScreen';
+import StudentResultsScreen from './StudentResultsScreen';
+import StudentFeesScreen from './StudentFeesScreen';
+import StudentProfileScreen from './StudentProfileScreen';
 
 export default function StudentHomeScreen({ userId, fullName }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [sessionInfo, setSessionInfo] = useState(null); // { department, roll_no, year, term }
   const [syllabus, setSyllabus] = useState([]);
-  const [showAttendance, setShowAttendance] = useState(false);
+  
+  // Navigation State
+  const [activeScreen, setActiveScreen] = useState(null); // null | 'attendance' | 'results' | 'fees' | 'profile'
 
   useEffect(() => {
     loadStudentData();
@@ -35,11 +42,6 @@ export default function StudentHomeScreen({ userId, fullName }) {
     setErrorMsg(null);
 
     try {
-      // Fetch every student_sessions row for this student, embedding
-      // department name and session year/term. RLS (student_sessions
-      // policy) already restricts this to rows where student_id =
-      // auth.uid() — no .eq('student_id', ...) needed or even useful,
-      // since the database enforces it regardless of what we ask for.
       const rows = await safeQuery(
         supabase
           .from('student_sessions')
@@ -61,9 +63,6 @@ export default function StudentHomeScreen({ userId, fullName }) {
         term: current.sessions?.term,
       });
 
-      // Syllabus for that department + session — also RLS-scoped, but
-      // here the policy allows it based on matching student_sessions,
-      // not direct ownership, so we DO need to pass the filters.
       const syllabusRows = await safeQuery(
         supabase
           .from('syllabus')
@@ -79,6 +78,10 @@ export default function StudentHomeScreen({ userId, fullName }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  function goBack() {
+    setActiveScreen(null);
   }
 
   if (loading) {
@@ -100,33 +103,69 @@ export default function StudentHomeScreen({ userId, fullName }) {
     );
   }
 
-  if (showAttendance) {
-    return <StudentAttendanceScreen onBack={() => setShowAttendance(false)} />;
+  // Handle active screens
+  if (activeScreen === 'attendance') {
+    return <StudentAttendanceScreen onBack={goBack} />;
+  }
+  if (activeScreen === 'results') {
+    return <StudentResultsScreen onBack={goBack} />;
+  }
+  if (activeScreen === 'fees') {
+    return <StudentFeesScreen onBack={goBack} />;
+  }
+  if (activeScreen === 'profile') {
+    return <StudentProfileScreen onBack={goBack} />;
   }
 
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
 
+      {/* Info Card */}
       <View style={styles.card}>
         <Text style={styles.cardLabel}>Department</Text>
         <Text style={styles.cardValue}>{sessionInfo.departmentName}</Text>
 
-        <Text style={styles.cardLabel}>Roll No</Text>
-        <Text style={styles.cardValue}>{sessionInfo.rollNo}</Text>
-
-        <Text style={styles.cardLabel}>Session</Text>
-        <Text style={styles.cardValue}>
-          {sessionInfo.term} {sessionInfo.year}
-        </Text>
+        <View style={styles.metaRow}>
+          <View>
+            <Text style={styles.cardLabel}>Roll No</Text>
+            <Text style={styles.cardValue}>{sessionInfo.rollNo}</Text>
+          </View>
+          <View>
+            <Text style={styles.cardLabel}>Session</Text>
+            <Text style={styles.cardValue}>
+              {sessionInfo.term} {sessionInfo.year}
+            </Text>
+          </View>
+        </View>
       </View>
 
-      <TouchableOpacity style={styles.attendanceButton} onPress={() => setShowAttendance(true)}>
-        <Text style={styles.attendanceButtonText}>View My Attendance</Text>
-      </TouchableOpacity>
+      {/* Dashboard Actions */}
+      <Text style={styles.sectionTitle}>Dashboard</Text>
+      <View style={styles.grid}>
+        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('attendance')}>
+          <Text style={styles.gridEmoji}>📊</Text>
+          <Text style={styles.gridBtnText}>Attendance</Text>
+        </TouchableOpacity>
 
-      <Text style={styles.sectionTitle}>Syllabus</Text>
+        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('results')}>
+          <Text style={styles.gridEmoji}>📝</Text>
+          <Text style={styles.gridBtnText}>Results</Text>
+        </TouchableOpacity>
 
+        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('fees')}>
+          <Text style={styles.gridEmoji}>💵</Text>
+          <Text style={styles.gridBtnText}>Fees Status</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('profile')}>
+          <Text style={styles.gridEmoji}>👤</Text>
+          <Text style={styles.gridBtnText}>My Profile</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Syllabus FlatList */}
+      <Text style={styles.sectionTitle}>Current Syllabus</Text>
       <FlatList
         data={syllabus}
         keyExtractor={(item) => item.subject_code}
@@ -164,17 +203,30 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
   },
-  cardLabel: { color: '#888', fontSize: 12, marginTop: 8 },
-  cardValue: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  attendanceButton: {
-    backgroundColor: '#1c1f26',
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: 20,
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
   },
-  attendanceButtonText: { color: '#3b82f6', fontWeight: '600' },
+  cardLabel: { color: '#888', fontSize: 12, marginTop: 4 },
+  cardValue: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 12, marginBottom: 10 },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 16,
+  },
+  gridBtn: {
+    backgroundColor: '#1c1f26',
+    borderRadius: 10,
+    width: '48%',
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridEmoji: { fontSize: 22, marginBottom: 4 },
+  gridBtnText: { color: '#ddd', fontSize: 13, fontWeight: '600' },
   subjectRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
