@@ -9,20 +9,28 @@ import {
   Text,
   TextInput,
   FlatList,
-  ActivityIndicator,
   TouchableOpacity,
   StyleSheet,
   Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AdminDepartmentScreen({ onBack }) {
+export default function AdminDepartmentScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [departments, setDepartments] = useState([]);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
 
   const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
@@ -136,7 +144,7 @@ export default function AdminDepartmentScreen({ onBack }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.container}>
-        <TouchableOpacity onPress={onBack}>
+        <TouchableOpacity onPress={handleBack}>
           <Text style={styles.backLink}>{'< Back'}</Text>
         </TouchableOpacity>
 

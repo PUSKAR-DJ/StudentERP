@@ -27,8 +27,16 @@ import { safeQuery } from '../lib/db';
 
 const ROLES = ['student', 'faculty', 'head', 'admin', 'exam_cell', 'accounts'];
 
-export default function AdminAccountCreationScreen({ onBack }) {
+export default function AdminAccountCreationScreen({ route, navigation, onBack }) {
   const [departments, setDepartments] = useState([]);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
   const [sessions, setSessions] = useState([]);
   const [loadingLookups, setLoadingLookups] = useState(true);
 
@@ -208,7 +216,7 @@ export default function AdminAccountCreationScreen({ onBack }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        <TouchableOpacity onPress={onBack}>
+        <TouchableOpacity onPress={handleBack}>
           <Text style={styles.backLink}>{'< Back'}</Text>
         </TouchableOpacity>
 

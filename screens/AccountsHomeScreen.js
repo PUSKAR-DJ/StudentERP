@@ -6,52 +6,19 @@
 // - Fee Audit Logs
 // - Receipt Generation
 
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { supabase } from '../lib/supabaseClient';
-import AccountsFeesScreen from './AccountsFeesScreen';
-import AccountsReportsScreen from './AccountsReportsScreen';
-import AccountsAuditScreen from './AccountsAuditScreen';
-import AccountsReceiptScreen from './AccountsReceiptScreen';
 
-export default function AccountsHomeScreen({ userId, fullName }) {
-  const [activeScreen, setActiveScreen] = useState(null); // null | 'fees' | 'reports' | 'audit' | 'receipt'
-  const [receiptFeeId, setReceiptFeeId] = useState(null);
-
-  function goBack() {
-    setActiveScreen(null);
-  }
-
-  function handleOpenReceipt(feeId) {
-    setReceiptFeeId(feeId);
-    setActiveScreen('receipt');
-  }
-
-  if (activeScreen === 'fees') {
-    return (
-      <AccountsFeesScreen
-        userId={userId}
-        onViewReceipt={handleOpenReceipt}
-        onBack={goBack}
-      />
-    );
-  }
-  if (activeScreen === 'reports') {
-    return <AccountsReportsScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'audit') {
-    return <AccountsAuditScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'receipt' && receiptFeeId) {
-    return <AccountsReceiptScreen feeId={receiptFeeId} onBack={() => setActiveScreen('fees')} />;
-  }
+export default function AccountsHomeScreen({ route, navigation }) {
+  const { userId, fullName } = route.params || {};
 
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
       <Text style={styles.roleSub}>Finance & Accounts Officer</Text>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('fees')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AccountsFees', { userId })}>
         <Text style={styles.actionEmoji}>💵</Text>
         <View>
           <Text style={styles.actionButtonText}>Manage Fees</Text>
@@ -59,7 +26,7 @@ export default function AccountsHomeScreen({ userId, fullName }) {
         </View>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('reports')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AccountsReports')}>
         <Text style={styles.actionEmoji}>📊</Text>
         <View>
           <Text style={styles.actionButtonText}>Financial Reports</Text>
@@ -67,7 +34,7 @@ export default function AccountsHomeScreen({ userId, fullName }) {
         </View>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('audit')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AccountsAudit')}>
         <Text style={styles.actionEmoji}>📜</Text>
         <View>
           <Text style={styles.actionButtonText}>Fee Audit Logs</Text>

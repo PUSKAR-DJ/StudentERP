@@ -3,39 +3,18 @@
 // Admin hub: account creation, account management, department and
 // session CRUD. All admin-only actions behind has_role('admin') RLS.
 
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { supabase } from '../lib/supabaseClient';
-import AdminAccountCreationScreen from './AdminAccountCreationScreen';
-import AdminAccountListScreen from './AdminAccountListScreen';
-import AdminDepartmentScreen from './AdminDepartmentScreen';
-import AdminSessionScreen from './AdminSessionScreen';
 
-export default function AdminHomeScreen({ fullName }) {
-  const [activeScreen, setActiveScreen] = useState(null);
-
-  function goBack() {
-    setActiveScreen(null);
-  }
-
-  if (activeScreen === 'createAccount') {
-    return <AdminAccountCreationScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'accountList') {
-    return <AdminAccountListScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'departments') {
-    return <AdminDepartmentScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'sessions') {
-    return <AdminSessionScreen onBack={goBack} />;
-  }
+export default function AdminHomeScreen({ route, navigation }) {
+  const { fullName } = route.params || {};
 
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('createAccount')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AdminAccountCreation')}>
         <Text style={styles.actionEmoji}>👤</Text>
         <View>
           <Text style={styles.actionButtonText}>Create Account</Text>
@@ -43,7 +22,7 @@ export default function AdminHomeScreen({ fullName }) {
         </View>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('accountList')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AdminAccountList')}>
         <Text style={styles.actionEmoji}>📋</Text>
         <View>
           <Text style={styles.actionButtonText}>Manage Accounts</Text>
@@ -51,7 +30,7 @@ export default function AdminHomeScreen({ fullName }) {
         </View>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('departments')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AdminDepartment')}>
         <Text style={styles.actionEmoji}>🏛️</Text>
         <View>
           <Text style={styles.actionButtonText}>Departments</Text>
@@ -59,7 +38,7 @@ export default function AdminHomeScreen({ fullName }) {
         </View>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setActiveScreen('sessions')}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AdminSession')}>
         <Text style={styles.actionEmoji}>📅</Text>
         <View>
           <Text style={styles.actionButtonText}>Sessions</Text>

@@ -8,16 +8,26 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   Share,
 } from 'react-native';
+import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AccountsReceiptScreen({ feeId, onBack }) {
+export default function AccountsReceiptScreen({ route, navigation, feeId: propFeeId, onBack }) {
+  const feeId = propFeeId || route?.params?.feeId;
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [receiptData, setReceiptData] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
 
   useEffect(() => {
     loadReceiptDetails();
@@ -94,7 +104,7 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>{errorMsg}</Text>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
+        <TouchableOpacity style={styles.backButton} onPress={handleBack}>
           <Text style={styles.backText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -103,7 +113,7 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
 

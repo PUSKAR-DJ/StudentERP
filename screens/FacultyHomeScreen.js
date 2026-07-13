@@ -14,23 +14,15 @@ import {
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
-import FacultyAttendanceScreen from './FacultyAttendanceScreen';
-import FacultySyllabusScreen from './FacultySyllabusScreen';
-import FacultyRoutineScreen from './FacultyRoutineScreen';
-import FacultyAttendanceHistoryScreen from './FacultyAttendanceHistoryScreen';
-import FacultyResultsScreen from './FacultyResultsScreen';
-import FacultyProfileScreen from './FacultyProfileScreen';
 
-export default function FacultyHomeScreen({ userId, fullName }) {
+export default function FacultyHomeScreen({ route, navigation }) {
+  const { userId, fullName } = route.params || {};
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [employeeId, setEmployeeId] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [currentSessionId, setCurrentSessionId] = useState(null);
-
-  // Navigation state: which sub-screen + which department
-  const [activeScreen, setActiveScreen] = useState(null); // 'attendance' | 'history' | 'results' | 'syllabus' | 'routine' | 'profile'
-  const [activeDeptId, setActiveDeptId] = useState(null);
 
   useEffect(() => {
     loadFacultyData();
@@ -65,16 +57,6 @@ export default function FacultyHomeScreen({ userId, fullName }) {
     }
   }
 
-  function goBack() {
-    setActiveScreen(null);
-    setActiveDeptId(null);
-  }
-
-  function navigate(screen, deptId) {
-    setActiveScreen(screen);
-    setActiveDeptId(deptId);
-  }
-
   if (loading) {
     return (
       <View style={styles.center}>
@@ -94,59 +76,6 @@ export default function FacultyHomeScreen({ userId, fullName }) {
     );
   }
 
-  // Sub-screen routing
-  if (activeScreen === 'profile') {
-    return <FacultyProfileScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'attendance' && activeDeptId) {
-    return (
-      <FacultyAttendanceScreen
-        userId={userId}
-        departmentId={activeDeptId}
-        sessionId={currentSessionId}
-        onBack={goBack}
-      />
-    );
-  }
-  if (activeScreen === 'history' && activeDeptId) {
-    return (
-      <FacultyAttendanceHistoryScreen
-        departmentId={activeDeptId}
-        sessionId={currentSessionId}
-        onBack={goBack}
-      />
-    );
-  }
-  if (activeScreen === 'results' && activeDeptId) {
-    return (
-      <FacultyResultsScreen
-        departmentId={activeDeptId}
-        sessionId={currentSessionId}
-        onBack={goBack}
-      />
-    );
-  }
-  if (activeScreen === 'syllabus' && activeDeptId) {
-    return (
-      <FacultySyllabusScreen
-        userId={userId}
-        departmentId={activeDeptId}
-        sessionId={currentSessionId}
-        onBack={goBack}
-      />
-    );
-  }
-  if (activeScreen === 'routine' && activeDeptId) {
-    return (
-      <FacultyRoutineScreen
-        userId={userId}
-        departmentId={activeDeptId}
-        sessionId={currentSessionId}
-        onBack={goBack}
-      />
-    );
-  }
-
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
@@ -160,7 +89,7 @@ export default function FacultyHomeScreen({ userId, fullName }) {
           </View>
           <TouchableOpacity
             style={styles.profileBtn}
-            onPress={() => setActiveScreen('profile')}
+            onPress={() => navigation.navigate('FacultyProfile')}
           >
             <Text style={styles.profileBtnText}>👤 View Profile</Text>
           </TouchableOpacity>
@@ -185,31 +114,31 @@ export default function FacultyHomeScreen({ userId, fullName }) {
             <View style={styles.deptActions}>
               <TouchableOpacity
                 style={styles.actionPill}
-                onPress={() => navigate('attendance', item.department_id)}
+                onPress={() => navigation.navigate('FacultyAttendance', { userId, departmentId: item.department_id, sessionId: currentSessionId })}
               >
                 <Text style={styles.actionPillText}>📋 Mark Attendance</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.actionPill}
-                onPress={() => navigate('history', item.department_id)}
+                onPress={() => navigation.navigate('FacultyAttendanceHistory', { departmentId: item.department_id, sessionId: currentSessionId })}
               >
                 <Text style={styles.actionPillText}>⏳ View History</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.actionPill}
-                onPress={() => navigate('results', item.department_id)}
+                onPress={() => navigation.navigate('FacultyResults', { departmentId: item.department_id, sessionId: currentSessionId })}
               >
                 <Text style={styles.actionPillText}>📝 View Results</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.actionPill}
-                onPress={() => navigate('syllabus', item.department_id)}
+                onPress={() => navigation.navigate('FacultySyllabus', { userId, departmentId: item.department_id, sessionId: currentSessionId })}
               >
                 <Text style={styles.actionPillText}>📚 Syllabus</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.actionPill}
-                onPress={() => navigate('routine', item.department_id)}
+                onPress={() => navigation.navigate('FacultyRoutine', { userId, departmentId: item.department_id, sessionId: currentSessionId })}
               >
                 <Text style={styles.actionPillText}>🗓️ Routine</Text>
               </TouchableOpacity>

@@ -26,7 +26,25 @@ import { safeQuery } from '../lib/db';
 
 const STATUS_OPTIONS = ['due', 'partial', 'paid', 'overdue'];
 
-export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
+export default function AccountsFeesScreen({ route, navigation, userId: propUserId, onViewReceipt: propOnViewReceipt, onBack: propOnBack }) {
+  const userId = propUserId || route?.params?.userId;
+
+  function handleBack() {
+    if (typeof propOnBack === 'function') {
+      propOnBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
+
+  function handleViewReceipt(feeId) {
+    if (typeof propOnViewReceipt === 'function') {
+      propOnViewReceipt(feeId);
+    } else if (navigation) {
+      navigation.navigate('AccountsReceipt', { feeId });
+    }
+  }
+
   const [step, setStep] = useState('scope'); // 'scope' | 'fees'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -360,7 +378,7 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
                     {entry.id && (
                       <TouchableOpacity
                         style={styles.receiptButton}
-                        onPress={() => onViewReceipt(entry.id)}
+                        onPress={() => handleViewReceipt(entry.id)}
                       >
                         <Text style={styles.receiptButtonText}>🧾 Receipt</Text>
                       </TouchableOpacity>
@@ -479,7 +497,7 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
   // step === 'scope'
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
       <Text style={styles.title}>Fee Entry</Text>

@@ -29,10 +29,22 @@ function todaySchemaWeekday() {
   return jsDay === 0 ? 7 : jsDay;
 }
 
-export default function FacultyAttendanceScreen({ userId, departmentId, sessionId, onBack }) {
+export default function FacultyAttendanceScreen({ route, navigation, userId: propUserId, departmentId: propDeptId, sessionId: propSessId, onBack }) {
+  const userId = propUserId || route?.params?.userId;
+  const departmentId = propDeptId || route?.params?.departmentId;
+  const sessionId = propSessId || route?.params?.sessionId;
+
   const [step, setStep] = useState('periods'); // 'periods' | 'mark'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
   const [periods, setPeriods] = useState([]);
   const [selectedRoutine, setSelectedRoutine] = useState(null);
   const [students, setStudents] = useState([]);
@@ -265,7 +277,7 @@ export default function FacultyAttendanceScreen({ userId, departmentId, sessionI
   // step === 'periods'
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
 

@@ -15,9 +15,17 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function StudentResultsScreen({ onBack }) {
+export default function StudentResultsScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
   const [resultsBySession, setResultsBySession] = useState({});
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
@@ -119,7 +127,7 @@ export default function StudentResultsScreen({ onBack }) {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
 

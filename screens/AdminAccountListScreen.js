@@ -16,17 +16,17 @@ import {
   Text,
   TextInput,
   FlatList,
-  ActivityIndicator,
   TouchableOpacity,
   StyleSheet,
   Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AdminAccountListScreen({ onBack }) {
+export default function AdminAccountListScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [accounts, setAccounts] = useState([]);
@@ -37,6 +37,14 @@ export default function AdminAccountListScreen({ onBack }) {
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [saving, setSaving] = useState(false);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
 
   useEffect(() => {
     loadAccounts();
@@ -191,7 +199,7 @@ export default function AdminAccountListScreen({ onBack }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.container}>
-        <TouchableOpacity onPress={onBack}>
+        <TouchableOpacity onPress={handleBack}>
           <Text style={styles.backLink}>{'< Back'}</Text>
         </TouchableOpacity>
 

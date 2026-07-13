@@ -15,9 +15,17 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function StudentFeesScreen({ onBack }) {
+export default function StudentFeesScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
   const [feeStats, setFeeStats] = useState({ totalDue: 0, totalPaid: 0, pending: 0 });
   const [feeRecords, setFeeRecords] = useState([]);
   const [admissionFees, setAdmissionFees] = useState({ totalFees: 0, feesPerSem: 0 });
@@ -100,7 +108,7 @@ export default function StudentFeesScreen({ onBack }) {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
 

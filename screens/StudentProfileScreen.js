@@ -19,10 +19,18 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function StudentProfileScreen({ onBack }) {
+export default function StudentProfileScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
 
   const [profile, setProfile] = useState({
     fullName: '',
@@ -119,7 +127,7 @@ export default function StudentProfileScreen({ onBack }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.container}>
-        <TouchableOpacity onPress={onBack}>
+        <TouchableOpacity onPress={handleBack}>
           <Text style={styles.backLink}>{'< Back'}</Text>
         </TouchableOpacity>
 

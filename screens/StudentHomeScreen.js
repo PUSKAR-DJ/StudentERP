@@ -19,19 +19,14 @@ import {
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
-import StudentAttendanceScreen from './StudentAttendanceScreen';
-import StudentResultsScreen from './StudentResultsScreen';
-import StudentFeesScreen from './StudentFeesScreen';
-import StudentProfileScreen from './StudentProfileScreen';
 
-export default function StudentHomeScreen({ userId, fullName }) {
+export default function StudentHomeScreen({ route, navigation }) {
+  const { userId, fullName } = route.params || {};
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [sessionInfo, setSessionInfo] = useState(null); // { department, roll_no, year, term }
   const [syllabus, setSyllabus] = useState([]);
-  
-  // Navigation State
-  const [activeScreen, setActiveScreen] = useState(null); // null | 'attendance' | 'results' | 'fees' | 'profile'
 
   useEffect(() => {
     loadStudentData();
@@ -103,20 +98,6 @@ export default function StudentHomeScreen({ userId, fullName }) {
     );
   }
 
-  // Handle active screens
-  if (activeScreen === 'attendance') {
-    return <StudentAttendanceScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'results') {
-    return <StudentResultsScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'fees') {
-    return <StudentFeesScreen onBack={goBack} />;
-  }
-  if (activeScreen === 'profile') {
-    return <StudentProfileScreen onBack={goBack} />;
-  }
-
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
@@ -143,22 +124,22 @@ export default function StudentHomeScreen({ userId, fullName }) {
       {/* Dashboard Actions */}
       <Text style={styles.sectionTitle}>Dashboard</Text>
       <View style={styles.grid}>
-        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('attendance')}>
+        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentAttendance')}>
           <Text style={styles.gridEmoji}>📊</Text>
           <Text style={styles.gridBtnText}>Attendance</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('results')}>
+        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentResults')}>
           <Text style={styles.gridEmoji}>📝</Text>
           <Text style={styles.gridBtnText}>Results</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('fees')}>
+        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentFees')}>
           <Text style={styles.gridEmoji}>💵</Text>
           <Text style={styles.gridBtnText}>Fees Status</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.gridBtn} onPress={() => setActiveScreen('profile')}>
+        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentProfile')}>
           <Text style={styles.gridEmoji}>👤</Text>
           <Text style={styles.gridBtnText}>My Profile</Text>
         </TouchableOpacity>

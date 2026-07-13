@@ -15,10 +15,26 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function FacultyResultsScreen({ departmentId, sessionId, onBack }) {
+export default function FacultyResultsScreen({ route, navigation, departmentId: propDeptId, sessionId: propSessId, onBack }) {
+  const departmentId = propDeptId || route?.params?.departmentId;
+  const sessionId = propSessId || route?.params?.sessionId;
+
   const [step, setStep] = useState('subjects'); // 'subjects' | 'results'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (step === 'results') {
+      setStep('subjects');
+      setSelectedSubject(null);
+    } else {
+      if (typeof onBack === 'function') {
+        onBack();
+      } else if (navigation && typeof navigation.goBack === 'function') {
+        navigation.goBack();
+      }
+    }
+  }
 
   const [subjects, setSubjects] = useState([]);
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -117,14 +133,6 @@ export default function FacultyResultsScreen({ departmentId, sessionId, onBack }
     }
   }
 
-  function handleBack() {
-    if (step === 'results') {
-      setStep('subjects');
-      setSelectedSubject(null);
-    } else {
-      onBack();
-    }
-  }
 
   if (loading) {
     return (

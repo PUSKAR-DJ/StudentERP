@@ -21,9 +21,17 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function StudentAttendanceScreen({ onBack }) {
+export default function StudentAttendanceScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
   const [summary, setSummary] = useState([]); // [{ subject_name, present, total, pct }]
   const [entries, setEntries] = useState([]); // [{ class_date, subject_name, status }]
 
@@ -132,7 +140,7 @@ export default function StudentAttendanceScreen({ onBack }) {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
 

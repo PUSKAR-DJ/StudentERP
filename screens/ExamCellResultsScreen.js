@@ -26,10 +26,20 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function ExamCellResultsScreen({ userId, onBack }) {
+export default function ExamCellResultsScreen({ route, navigation, userId: propUserId, onBack }) {
+  const userId = propUserId || route?.params?.userId;
+
   const [step, setStep] = useState('scope'); // 'scope' | 'subject' | 'marks'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
 
   const [departments, setDepartments] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -493,7 +503,7 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
   // step === 'scope'
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={onBack}>
+      <TouchableOpacity onPress={handleBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
       <Text style={styles.title}>Result Entry</Text>

@@ -1,22 +1,17 @@
 // screens/ExamCellHomeScreen.js
 
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { supabase } from '../lib/supabaseClient';
-import ExamCellResultsScreen from './ExamCellResultsScreen';
 
-export default function ExamCellHomeScreen({ userId, fullName }) {
-  const [showResults, setShowResults] = useState(false);
-
-  if (showResults) {
-    return <ExamCellResultsScreen userId={userId} onBack={() => setShowResults(false)} />;
-  }
+export default function ExamCellHomeScreen({ route, navigation }) {
+  const { userId, fullName } = route.params || {};
 
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setShowResults(true)}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('ExamCellResults', { userId })}>
         <Text style={styles.actionButtonText}>Enter / Publish Results</Text>
       </TouchableOpacity>
 

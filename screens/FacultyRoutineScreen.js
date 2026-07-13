@@ -34,9 +34,22 @@ const DAYS = [
   { value: 7, label: 'Sun' },
 ];
 
-export default function FacultyRoutineScreen({ userId, departmentId, sessionId, onBack }) {
+export default function FacultyRoutineScreen({ route, navigation, userId: propUserId, departmentId: propDeptId, sessionId: propSessId, onBack }) {
+  const userId = propUserId || route?.params?.userId;
+  const departmentId = propDeptId || route?.params?.departmentId;
+  const sessionId = propSessId || route?.params?.sessionId;
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  function handleBack() {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (navigation && typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  }
+
   const [selectedDay, setSelectedDay] = useState(todaySchemaWeekday());
   const [periods, setPeriods] = useState([]); // all days' data, filtered client-side
   const [subjects, setSubjects] = useState([]); // syllabus entries for subject picker
@@ -219,7 +232,7 @@ export default function FacultyRoutineScreen({ userId, departmentId, sessionId, 
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.container}>
-        <TouchableOpacity onPress={onBack}>
+        <TouchableOpacity onPress={handleBack}>
           <Text style={styles.backLink}>{'< Back'}</Text>
         </TouchableOpacity>
 

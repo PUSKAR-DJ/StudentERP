@@ -15,15 +15,225 @@ import { View, StyleSheet } from 'react-native';
 import ActivityIndicator from './lib/SafeIndicator';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabaseClient';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+// Screens imports
 import LoginScreen from './screens/LoginScreen';
 import ForceResetPasswordScreen from './screens/ForceResetPasswordScreen';
 import HomePlaceholder from './screens/HomePlaceholder';
 import StudentHomeScreen from './screens/StudentHomeScreen';
+import StudentAttendanceScreen from './screens/StudentAttendanceScreen';
+import StudentResultsScreen from './screens/StudentResultsScreen';
+import StudentFeesScreen from './screens/StudentFeesScreen';
+import StudentProfileScreen from './screens/StudentProfileScreen';
+
 import FacultyHomeScreen from './screens/FacultyHomeScreen';
+import FacultyAttendanceScreen from './screens/FacultyAttendanceScreen';
+import FacultyAttendanceHistoryScreen from './screens/FacultyAttendanceHistoryScreen';
+import FacultyResultsScreen from './screens/FacultyResultsScreen';
+import FacultySyllabusScreen from './screens/FacultySyllabusScreen';
+import FacultyRoutineScreen from './screens/FacultyRoutineScreen';
+import FacultyProfileScreen from './screens/FacultyProfileScreen';
+
 import AdminHomeScreen from './screens/AdminHomeScreen';
+import AdminDepartmentScreen from './screens/AdminDepartmentScreen';
+import AdminSessionScreen from './screens/AdminSessionScreen';
+import AdminAccountListScreen from './screens/AdminAccountListScreen';
+import AdminAccountCreationScreen from './screens/AdminAccountCreationScreen';
+
 import ExamCellHomeScreen from './screens/ExamCellHomeScreen';
+import ExamCellResultsScreen from './screens/ExamCellResultsScreen';
+
 import AccountsHomeScreen from './screens/AccountsHomeScreen';
+import AccountsFeesScreen from './screens/AccountsFeesScreen';
+import AccountsReportsScreen from './screens/AccountsReportsScreen';
+import AccountsAuditScreen from './screens/AccountsAuditScreen';
+import AccountsReceiptScreen from './screens/AccountsReceiptScreen';
+
 import HeadHomeScreen from './screens/HeadHomeScreen';
+
+const Stack = createNativeStackNavigator();
+
+const screenOptions = {
+  headerStyle: { backgroundColor: '#0f1115' },
+  headerTintColor: '#fff',
+  headerTitleStyle: { fontWeight: '700', fontSize: 16 },
+  contentStyle: { backgroundColor: '#0f1115' },
+};
+
+function StudentStack({ userId, fullName }) {
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="StudentHome"
+        component={StudentHomeScreen}
+        options={{ title: 'Student Dashboard' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Stack.Screen
+        name="StudentAttendance"
+        component={StudentAttendanceScreen}
+        options={{ title: 'My Attendance' }}
+      />
+      <Stack.Screen
+        name="StudentResults"
+        component={StudentResultsScreen}
+        options={{ title: 'Exam Results' }}
+      />
+      <Stack.Screen
+        name="StudentFees"
+        component={StudentFeesScreen}
+        options={{ title: 'Fee Status' }}
+      />
+      <Stack.Screen
+        name="StudentProfile"
+        component={StudentProfileScreen}
+        options={{ title: 'My Profile' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function FacultyStack({ userId, fullName }) {
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="FacultyHome"
+        component={FacultyHomeScreen}
+        options={{ title: 'Faculty Dashboard' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Stack.Screen
+        name="FacultyAttendance"
+        component={FacultyAttendanceScreen}
+        options={{ title: 'Mark Attendance' }}
+      />
+      <Stack.Screen
+        name="FacultyAttendanceHistory"
+        component={FacultyAttendanceHistoryScreen}
+        options={{ title: 'Attendance History' }}
+      />
+      <Stack.Screen
+        name="FacultyResults"
+        component={FacultyResultsScreen}
+        options={{ title: 'Subject Results' }}
+      />
+      <Stack.Screen
+        name="FacultySyllabus"
+        component={FacultySyllabusScreen}
+        options={{ title: 'Manage Syllabus' }}
+      />
+      <Stack.Screen
+        name="FacultyRoutine"
+        component={FacultyRoutineScreen}
+        options={{ title: 'Weekly Timetable' }}
+      />
+      <Stack.Screen
+        name="FacultyProfile"
+        component={FacultyProfileScreen}
+        options={{ title: 'My Profile' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function AdminStack({ fullName }) {
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="AdminHome"
+        component={AdminHomeScreen}
+        options={{ title: 'Admin Dashboard' }}
+        initialParams={{ fullName }}
+      />
+      <Stack.Screen
+        name="AdminDepartment"
+        component={AdminDepartmentScreen}
+        options={{ title: 'Manage Departments' }}
+      />
+      <Stack.Screen
+        name="AdminSession"
+        component={AdminSessionScreen}
+        options={{ title: 'Manage Sessions' }}
+      />
+      <Stack.Screen
+        name="AdminAccountList"
+        component={AdminAccountListScreen}
+        options={{ title: 'Manage Accounts' }}
+      />
+      <Stack.Screen
+        name="AdminAccountCreation"
+        component={AdminAccountCreationScreen}
+        options={{ title: 'Onboard User' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function ExamCellStack({ userId, fullName }) {
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="ExamCellHome"
+        component={ExamCellHomeScreen}
+        options={{ title: 'Exam Cell Dashboard' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Stack.Screen
+        name="ExamCellResults"
+        component={ExamCellResultsScreen}
+        options={{ title: 'Enter Results' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function AccountsStack({ userId, fullName }) {
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="AccountsHome"
+        component={AccountsHomeScreen}
+        options={{ title: 'Accounts Dashboard' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Stack.Screen
+        name="AccountsFees"
+        component={AccountsFeesScreen}
+        options={{ title: 'Manage Fees' }}
+      />
+      <Stack.Screen
+        name="AccountsReports"
+        component={AccountsReportsScreen}
+        options={{ title: 'Financial Reports' }}
+      />
+      <Stack.Screen
+        name="AccountsAudit"
+        component={AccountsAuditScreen}
+        options={{ title: 'Fee Audit Trail' }}
+      />
+      <Stack.Screen
+        name="AccountsReceipt"
+        component={AccountsReceiptScreen}
+        options={{ title: 'Fee Invoice' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+function HeadStack({ fullName }) {
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="HeadHome"
+        component={HeadHomeScreen}
+        options={{ title: 'Executive Dashboard' }}
+        initialParams={{ fullName }}
+      />
+    </Stack.Navigator>
+  );
+}
 
 function AppContent() {
   const [session, setSession] = useState(null);
@@ -119,7 +329,7 @@ function AppContent() {
         onResetComplete={() => {
           // Invalidate any in-flight loadProfileAndRole() call that started
           // before the reset — without this, a slow fetch begun pre-reset
-          // could still land afterward and flip must_reset_password back
+          // could still land after and flip must_reset_password back
           // to stale `true`, reopening this exact screen.
           fetchIdRef.current++;
           setProfile((prev) => ({ ...prev, must_reset_password: false }));
@@ -129,27 +339,51 @@ function AppContent() {
   }
 
   if (role === 'student') {
-    return <StudentHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+    return (
+      <NavigationContainer>
+        <StudentStack userId={session.user.id} fullName={profile?.full_name} />
+      </NavigationContainer>
+    );
   }
 
   if (role === 'faculty') {
-    return <FacultyHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+    return (
+      <NavigationContainer>
+        <FacultyStack userId={session.user.id} fullName={profile?.full_name} />
+      </NavigationContainer>
+    );
   }
 
   if (role === 'admin') {
-    return <AdminHomeScreen fullName={profile?.full_name} />;
+    return (
+      <NavigationContainer>
+        <AdminStack fullName={profile?.full_name} />
+      </NavigationContainer>
+    );
   }
 
   if (role === 'exam_cell') {
-    return <ExamCellHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+    return (
+      <NavigationContainer>
+        <ExamCellStack userId={session.user.id} fullName={profile?.full_name} />
+      </NavigationContainer>
+    );
   }
 
   if (role === 'accounts') {
-    return <AccountsHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+    return (
+      <NavigationContainer>
+        <AccountsStack userId={session.user.id} fullName={profile?.full_name} />
+      </NavigationContainer>
+    );
   }
 
   if (role === 'head') {
-    return <HeadHomeScreen fullName={profile?.full_name} />;
+    return (
+      <NavigationContainer>
+        <HeadStack fullName={profile?.full_name} />
+      </NavigationContainer>
+    );
   }
 
   return <HomePlaceholder role={role} fullName={profile?.full_name} />;
