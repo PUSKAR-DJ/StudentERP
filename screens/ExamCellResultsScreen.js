@@ -3,9 +3,10 @@
 // Flow: pick department + session -> pick subject -> enter marks per
 // student -> Save (draft, is_published untouched) -> Publish (bulk,
 // explicit). Editing an already-published result afterward is what
-// actually exercises log_result_correction() — this screen never
-// touches is_published on Save, only on the dedicated Publish action,
-// so a later correction on a published row triggers the audit log.
+// actually exercises log_result_correction() via update_result_with_reason() RPC.
+//
+// Workaround: replaced default ActivityIndicator with SafeIndicator.
+// Added a paste-based CSV importer.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -13,11 +14,15 @@ import {
   Text,
   TextInput,
   FlatList,
-  ActivityIndicator,
   TouchableOpacity,
   StyleSheet,
   Alert,
+  Modal,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
@@ -35,9 +40,19 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
   const [selectedSubject, setSelectedSubject] = useState(null);
 
   const [students, setStudents] = useState([]);
-  const [entriesByStudent, setEntriesByStudent] = useState({}); // { studentId: { marks, grade, is_published } }
+  const [entriesByStudent, setEntriesByStudent] = useState({}); // { studentId: { id, marks, grade, is_published } }
+  const [originalEntries, setOriginalEntries] = useState({}); // tracker to detect corrections to published rows
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+
+  // CSV Importer State
+  const [showCsvImport, setShowCsvImport] = useState(false);
+  const [csvText, setCsvText] = useState('');
+
+  // Correction Modal State
+  const [showReasonModal, setShowReasonModal] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [pendingSavePayload, setPendingSavePayload] = useState(null);
 
   useEffect(() => {
     loadScopeOptions();
@@ -89,9 +104,6 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
     setLoading(true);
     setErrorMsg(null);
     try {
-      // student_sessions -> profiles is a two-hop relationship (no
-      // direct FK), fetched and merged separately, same fix as the
-      // Faculty attendance screen.
       const studentSessionRows = await safeQuery(
         supabase
           .from('student_sessions')
@@ -112,7 +124,7 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
       const existingResults = await safeQuery(
         supabase
           .from('results')
-          .select('student_id, marks, grade, is_published')
+          .select('id, student_id, marks, grade, is_published')
           .eq('session_id', sessionId)
           .eq('subject_code', subject.subject_code)
           .in('student_id', studentIds.length ? studentIds : ['00000000-0000-0000-0000-000000000000'])
@@ -125,22 +137,20 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
         full_name: namesById[s.student_id] || 'Unknown',
       }));
 
+      const initialEntries = {};
+      builtStudents.forEach((s) => {
+        const existing = existingByStudent[s.student_id];
+        initialEntries[s.student_id] = {
+          id: existing?.id || null,
+          marks: existing?.marks != null ? String(existing.marks) : '',
+          grade: existing?.grade || '',
+          is_published: existing?.is_published || false,
+        };
+      });
+
       setStudents(builtStudents);
-      setEntriesByStudent(
-        Object.fromEntries(
-          builtStudents.map((s) => {
-            const existing = existingByStudent[s.student_id];
-            return [
-              s.student_id,
-              {
-                marks: existing?.marks != null ? String(existing.marks) : '',
-                grade: existing?.grade || '',
-                is_published: existing?.is_published || false,
-              },
-            ];
-          })
-        )
-      );
+      setEntriesByStudent(initialEntries);
+      setOriginalEntries(JSON.parse(JSON.stringify(initialEntries))); // deep copy to track edits
       setStep('marks');
     } catch (err) {
       setErrorMsg(err.message);
@@ -156,38 +166,132 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
     }));
   }
 
-  async function saveMarks() {
-    setSaving(true);
-    setErrorMsg(null);
-    try {
-      // Deliberately NOT including is_published here — existing rows
-      // keep whatever publish state they already have; new rows use
-      // the column default (false). This is what makes editing an
-      // already-published result later trigger the audit log.
-      const rows = students
-        .filter((s) => entriesByStudent[s.student_id].marks !== '')
-        .map((s) => ({
-          student_id: s.student_id,
-          session_id: sessionId,
-          subject_code: selectedSubject.subject_code,
-          marks: parseFloat(entriesByStudent[s.student_id].marks),
-          grade: entriesByStudent[s.student_id].grade || null,
-          entered_by: userId,
-        }));
+  // Parse pastable CSV input
+  function handleCsvImport() {
+    if (!csvText.trim()) {
+      Alert.alert('Empty Input', 'Paste some CSV values first.');
+      return;
+    }
 
-      if (rows.length === 0) {
-        Alert.alert('Nothing to save', 'Enter at least one mark first.');
-        setSaving(false);
-        return;
+    const lines = csvText.split('\n');
+    let matchedCount = 0;
+    const updatedEntries = { ...entriesByStudent };
+
+    lines.forEach((line) => {
+      // support comma, tab, or semicolon separated columns
+      const parts = line.split(/[,\t;]/).map((p) => p.trim());
+      if (parts.length >= 2) {
+        const rollNo = parts[0];
+        const marks = parts[1];
+        const grade = parts[2] || '';
+
+        // Find student with matching Roll No
+        const student = students.find((s) => s.roll_no.toLowerCase() === rollNo.toLowerCase());
+        if (student) {
+          updatedEntries[student.student_id] = {
+            ...updatedEntries[student.student_id],
+            marks: marks,
+            grade: grade.toUpperCase(),
+          };
+          matchedCount++;
+        }
+      }
+    });
+
+    setEntriesByStudent(updatedEntries);
+    setCsvText('');
+    setShowCsvImport(false);
+    Alert.alert('CSV Parsed', `Successfully matched and imported ${matchedCount} student score(s).`);
+  }
+
+  async function checkAndSaveMarks() {
+    setErrorMsg(null);
+    
+    // 1. Identify which rows actually changed
+    const changedRows = [];
+    let containsPublishedEdits = false;
+
+    students.forEach((s) => {
+      const entry = entriesByStudent[s.student_id];
+      const original = originalEntries[s.student_id];
+
+      // Check if marks or grade changed
+      if (entry.marks !== original.marks || entry.grade !== original.grade) {
+        changedRows.push({
+          student_id: s.student_id,
+          db_id: entry.id,
+          marks: entry.marks,
+          grade: entry.grade,
+          is_published: original.is_published,
+        });
+
+        if (original.is_published) {
+          containsPublishedEdits = true;
+        }
+      }
+    });
+
+    if (changedRows.length === 0) {
+      Alert.alert('No Changes', 'There are no modified marks to save.');
+      return;
+    }
+
+    if (containsPublishedEdits) {
+      // Prompt for correction reason before executing updates
+      setPendingSavePayload(changedRows);
+      setCorrectionReason('');
+      setShowReasonModal(true);
+    } else {
+      // Just drafts, proceed directly
+      await executeSave(changedRows, null);
+    }
+  }
+
+  async function executeSave(payload, reasonText) {
+    setSaving(true);
+    setShowReasonModal(false);
+    try {
+      // Split into draft (simple upsert) and correction (RPC-based update) updates
+      const draftsToUpsert = [];
+      const correctionsToRun = [];
+
+      payload.forEach((item) => {
+        if (item.is_published) {
+          correctionsToRun.push(item);
+        } else {
+          draftsToUpsert.push({
+            student_id: item.student_id,
+            session_id: sessionId,
+            subject_code: selectedSubject.subject_code,
+            marks: item.marks === '' ? null : parseFloat(item.marks),
+            grade: item.grade || null,
+            entered_by: userId,
+          });
+        }
+      });
+
+      // 1. Run regular drafts upsert
+      if (draftsToUpsert.length > 0) {
+        await safeQuery(
+          supabase.from('results').upsert(draftsToUpsert, { onConflict: 'student_id,session_id,subject_code' })
+        );
       }
 
-      await safeQuery(
-        supabase.from('results').upsert(rows, { onConflict: 'student_id,session_id,subject_code' })
-      );
+      // 2. Run RPC corrections for already-published records
+      for (const item of correctionsToRun) {
+        const { error } = await supabase.rpc('update_result_with_reason', {
+          _id: item.db_id,
+          _marks: item.marks === '' ? null : parseFloat(item.marks),
+          _grade: item.grade || null,
+          _reason: reasonText || 'Correction reason not provided',
+        });
+        if (error) throw error;
+      }
 
-      Alert.alert('Saved', `${rows.length} result(s) saved as draft/updated.`);
+      Alert.alert('Success', 'Marks updated successfully.');
+      openSubject(selectedSubject); // reload to get new ids and sync flags
     } catch (err) {
-      setErrorMsg(err.message);
+      setErrorMsg(err.message || 'Failed to save marks.');
     } finally {
       setSaving(false);
     }
@@ -206,8 +310,8 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
 
       if (error) throw error;
 
-      Alert.alert('Published', 'Unpublished results for this subject are now published.');
-      openSubject(selectedSubject); // refresh published flags
+      Alert.alert('Published', 'All draft results for this subject have been published.');
+      openSubject(selectedSubject);
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
@@ -225,70 +329,141 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
 
   if (step === 'marks') {
     return (
-      <View style={styles.container}>
-        <TouchableOpacity onPress={() => setStep('subject')}>
-          <Text style={styles.backLink}>{'< Back to subjects'}</Text>
-        </TouchableOpacity>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.container}>
+          <TouchableOpacity onPress={() => setStep('subject')}>
+            <Text style={styles.backLink}>{'< Back to subjects'}</Text>
+          </TouchableOpacity>
 
-        <Text style={styles.title}>{selectedSubject.subject_name}</Text>
+          <View style={styles.headerRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>{selectedSubject.subject_name}</Text>
+              <Text style={styles.subtitle}>{selectedSubject.subject_code}</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.csvToggle}
+              onPress={() => setShowCsvImport(!showCsvImport)}
+            >
+              <Text style={styles.csvToggleText}>{showCsvImport ? '✕ Close' : '📥 CSV Paste'}</Text>
+            </TouchableOpacity>
+          </View>
 
-        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+          {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-        <FlatList
-          data={students}
-          keyExtractor={(item) => item.student_id}
-          ListEmptyComponent={<Text style={styles.emptyText}>No students in this scope.</Text>}
-          renderItem={({ item }) => {
-            const entry = entriesByStudent[item.student_id];
-            return (
-              <View style={styles.studentRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.studentName}>{item.full_name}</Text>
-                  <Text style={styles.studentRoll}>
-                    {item.roll_no} {entry.is_published ? '· Published' : ''}
-                  </Text>
-                </View>
-                <TextInput
-                  style={styles.marksInput}
-                  keyboardType="numeric"
-                  placeholder="Marks"
-                  placeholderTextColor="#666"
-                  value={entry.marks}
-                  onChangeText={(v) => updateEntry(item.student_id, 'marks', v)}
-                />
-                <TextInput
-                  style={styles.gradeInput}
-                  placeholder="Grade"
-                  placeholderTextColor="#666"
-                  value={entry.grade}
-                  onChangeText={(v) => updateEntry(item.student_id, 'grade', v)}
-                  autoCapitalize="characters"
-                />
-              </View>
-            );
-          }}
-        />
-
-        <TouchableOpacity
-          style={[styles.saveButton, saving && styles.buttonDisabled]}
-          onPress={saveMarks}
-          disabled={saving}
-        >
-          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Save Marks</Text>}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.publishButton, publishing && styles.buttonDisabled]}
-          onPress={publishSubject}
-          disabled={publishing}
-        >
-          {publishing ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Publish Unpublished Results</Text>
+          {showCsvImport && (
+            <View style={styles.csvCard}>
+              <Text style={styles.csvTitle}>CSV Paste Importer</Text>
+              <Text style={styles.csvHint}>Format: RollNumber, Marks, Grade (one per line)</Text>
+              <TextInput
+                style={styles.csvInput}
+                multiline
+                numberOfLines={5}
+                value={csvText}
+                onChangeText={setCsvText}
+                placeholder="R101,85,A&#10;R102,78,B"
+                placeholderTextColor="#666"
+              />
+              <TouchableOpacity style={styles.csvApplyBtn} onPress={handleCsvImport}>
+                <Text style={styles.csvApplyText}>Parse & Import</Text>
+              </TouchableOpacity>
+            </View>
           )}
-        </TouchableOpacity>
-      </View>
+
+          <FlatList
+            data={students}
+            keyExtractor={(item) => item.student_id}
+            ListEmptyComponent={<Text style={styles.emptyText}>No students in this department.</Text>}
+            renderItem={({ item }) => {
+              const entry = entriesByStudent[item.student_id] || { marks: '', grade: '', is_published: false };
+              return (
+                <View style={styles.studentRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.studentName}>{item.full_name}</Text>
+                    <Text style={styles.studentRoll}>
+                      {item.roll_no} {entry.is_published ? '· Published 🔒' : '· Draft 📝'}
+                    </Text>
+                  </View>
+                  <TextInput
+                    style={styles.marksInput}
+                    keyboardType="numeric"
+                    placeholder="Marks"
+                    placeholderTextColor="#666"
+                    value={entry.marks}
+                    onChangeText={(v) => updateEntry(item.student_id, 'marks', v)}
+                  />
+                  <TextInput
+                    style={styles.gradeInput}
+                    placeholder="Grade"
+                    placeholderTextColor="#666"
+                    value={entry.grade}
+                    onChangeText={(v) => updateEntry(item.student_id, 'grade', v)}
+                    autoCapitalize="characters"
+                  />
+                </View>
+              );
+            }}
+          />
+
+          <TouchableOpacity
+            style={[styles.saveButton, saving && styles.buttonDisabled]}
+            onPress={checkAndSaveMarks}
+            disabled={saving}
+          >
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Save Changes</Text>}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.publishButton, publishing && styles.buttonDisabled]}
+            onPress={publishSubject}
+            disabled={publishing}
+          >
+            {publishing ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>Publish All Drafts</Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Correction Reason Modal */}
+          <Modal visible={showReasonModal} transparent animationType="slide">
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <Text style={styles.modalTitle}>Reason for Correction Required</Text>
+                <Text style={styles.modalDesc}>
+                  You are editing scores that have already been published. A mandatory audit log reason is required.
+                </Text>
+                <TextInput
+                  style={styles.reasonInput}
+                  multiline
+                  numberOfLines={3}
+                  value={correctionReason}
+                  onChangeText={setCorrectionReason}
+                  placeholder="e.g. Recorrection request, typing error"
+                  placeholderTextColor="#666"
+                />
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    style={styles.modalCancel}
+                    onPress={() => setShowReasonModal(false)}
+                  >
+                    <Text style={styles.modalCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalSave, !correctionReason.trim() && styles.buttonDisabled]}
+                    disabled={!correctionReason.trim()}
+                    onPress={() => executeSave(pendingSavePayload, correctionReason.trim())}
+                  >
+                    <Text style={styles.modalSaveText}>Submit</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        </View>
+      </KeyboardAvoidingView>
     );
   }
 
@@ -303,9 +478,9 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
         <FlatList
           data={subjects}
           keyExtractor={(item) => item.subject_code}
-          ListEmptyComponent={<Text style={styles.emptyText}>No syllabus found for this scope.</Text>}
+          ListEmptyComponent={<Text style={styles.emptyText}>No subjects in this syllabus.</Text>}
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.subjectRow} onPress={() => openSubject(item)}>
+            <TouchableOpacity style={styles.subjectCard} onPress={() => openSubject(item)}>
               <Text style={styles.subjectCode}>{item.subject_code}</Text>
               <Text style={styles.subjectName}>{item.subject_name}</Text>
             </TouchableOpacity>
@@ -367,7 +542,17 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
   backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 12 },
+  title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 2 },
+  subtitle: { color: '#888', fontSize: 13, marginBottom: 16 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
+  csvToggle: { backgroundColor: '#1c1f26', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
+  csvToggleText: { color: '#3b82f6', fontSize: 12, fontWeight: '600' },
+  csvCard: { backgroundColor: '#1c1f26', borderRadius: 10, padding: 14, marginBottom: 14 },
+  csvTitle: { color: '#fff', fontSize: 14, fontWeight: '600', marginBottom: 4 },
+  csvHint: { color: '#666', fontSize: 11, marginBottom: 8 },
+  csvInput: { backgroundColor: '#0f1115', color: '#fff', borderRadius: 8, padding: 10, fontSize: 13, textAlignVertical: 'top', height: 80, marginBottom: 10 },
+  csvApplyBtn: { backgroundColor: '#3b82f6', borderRadius: 6, paddingVertical: 8, alignItems: 'center' },
+  csvApplyText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   label: { color: '#888', fontSize: 12, marginTop: 12, marginBottom: 6 },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap' },
   pill: {
@@ -381,7 +566,7 @@ const styles = StyleSheet.create({
   pillActive: { backgroundColor: '#3b82f6' },
   pillText: { color: '#aaa', fontSize: 13 },
   pillTextActive: { color: '#fff', fontWeight: '600' },
-  subjectRow: { backgroundColor: '#1c1f26', borderRadius: 10, padding: 14, marginBottom: 10 },
+  subjectCard: { backgroundColor: '#1c1f26', borderRadius: 10, padding: 14, marginBottom: 10 },
   subjectCode: { color: '#3b82f6', fontWeight: '600' },
   subjectName: { color: '#ddd', marginTop: 4 },
   studentRow: {
@@ -428,7 +613,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 10,
+    marginBottom: 20,
   },
   buttonDisabled: { opacity: 0.5 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  // Modal Styles
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 20 },
+  modalContent: { backgroundColor: '#1c1f26', borderRadius: 12, padding: 20 },
+  modalTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginBottom: 8 },
+  modalDesc: { color: '#aaa', fontSize: 12, marginBottom: 12, lineHeight: 18 },
+  reasonInput: { backgroundColor: '#0f1115', color: '#fff', borderRadius: 8, padding: 10, fontSize: 14, textAlignVertical: 'top', height: 70, marginBottom: 16 },
+  modalActions: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end' },
+  modalCancel: { backgroundColor: '#2a2d35', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 16 },
+  modalCancelText: { color: '#aaa', fontWeight: '600' },
+  modalSave: { backgroundColor: '#3b82f6', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 16 },
+  modalSaveText: { color: '#fff', fontWeight: '600' },
 });
