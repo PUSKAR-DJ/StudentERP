@@ -1,7 +1,7 @@
 // screens/FacultyHomeScreen.js
 //
 // Faculty home: employee info, assigned departments, and per-department
-// actions — Mark Attendance, Manage Syllabus, Manage Routine.
+// actions — Mark Attendance, View History, View Results, Manage Syllabus, Manage Routine.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -17,6 +17,9 @@ import { safeQuery } from '../lib/db';
 import FacultyAttendanceScreen from './FacultyAttendanceScreen';
 import FacultySyllabusScreen from './FacultySyllabusScreen';
 import FacultyRoutineScreen from './FacultyRoutineScreen';
+import FacultyAttendanceHistoryScreen from './FacultyAttendanceHistoryScreen';
+import FacultyResultsScreen from './FacultyResultsScreen';
+import FacultyProfileScreen from './FacultyProfileScreen';
 
 export default function FacultyHomeScreen({ userId, fullName }) {
   const [loading, setLoading] = useState(true);
@@ -26,7 +29,7 @@ export default function FacultyHomeScreen({ userId, fullName }) {
   const [currentSessionId, setCurrentSessionId] = useState(null);
 
   // Navigation state: which sub-screen + which department
-  const [activeScreen, setActiveScreen] = useState(null); // 'attendance' | 'syllabus' | 'routine'
+  const [activeScreen, setActiveScreen] = useState(null); // 'attendance' | 'history' | 'results' | 'syllabus' | 'routine' | 'profile'
   const [activeDeptId, setActiveDeptId] = useState(null);
 
   useEffect(() => {
@@ -92,10 +95,31 @@ export default function FacultyHomeScreen({ userId, fullName }) {
   }
 
   // Sub-screen routing
+  if (activeScreen === 'profile') {
+    return <FacultyProfileScreen onBack={goBack} />;
+  }
   if (activeScreen === 'attendance' && activeDeptId) {
     return (
       <FacultyAttendanceScreen
         userId={userId}
+        departmentId={activeDeptId}
+        sessionId={currentSessionId}
+        onBack={goBack}
+      />
+    );
+  }
+  if (activeScreen === 'history' && activeDeptId) {
+    return (
+      <FacultyAttendanceHistoryScreen
+        departmentId={activeDeptId}
+        sessionId={currentSessionId}
+        onBack={goBack}
+      />
+    );
+  }
+  if (activeScreen === 'results' && activeDeptId) {
+    return (
+      <FacultyResultsScreen
         departmentId={activeDeptId}
         sessionId={currentSessionId}
         onBack={goBack}
@@ -127,9 +151,20 @@ export default function FacultyHomeScreen({ userId, fullName }) {
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
 
+      {/* Profile/Employee ID Card */}
       <View style={styles.card}>
-        <Text style={styles.cardLabel}>Employee ID</Text>
-        <Text style={styles.cardValue}>{employeeId}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <Text style={styles.cardLabel}>Employee ID</Text>
+            <Text style={styles.cardValue}>{employeeId}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.profileBtn}
+            onPress={() => setActiveScreen('profile')}
+          >
+            <Text style={styles.profileBtnText}>👤 View Profile</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <Text style={styles.sectionTitle}>Assigned Departments</Text>
@@ -152,7 +187,19 @@ export default function FacultyHomeScreen({ userId, fullName }) {
                 style={styles.actionPill}
                 onPress={() => navigate('attendance', item.department_id)}
               >
-                <Text style={styles.actionPillText}>📋 Attendance</Text>
+                <Text style={styles.actionPillText}>📋 Mark Attendance</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionPill}
+                onPress={() => navigate('history', item.department_id)}
+              >
+                <Text style={styles.actionPillText}>⏳ View History</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionPill}
+                onPress={() => navigate('results', item.department_id)}
+              >
+                <Text style={styles.actionPillText}>📝 View Results</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.actionPill}
@@ -196,6 +243,13 @@ const styles = StyleSheet.create({
   },
   cardLabel: { color: '#888', fontSize: 12 },
   cardValue: { color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 4 },
+  profileBtn: {
+    backgroundColor: '#3b82f6',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  profileBtnText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 4 },
   hint: { color: '#666', fontSize: 12, marginBottom: 12 },
   deptCard: {
@@ -218,7 +272,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
   },
-  actionPillText: { color: '#ccc', fontSize: 13, fontWeight: '500' },
+  actionPillText: { color: '#ccc', fontSize: 12, fontWeight: '500' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 16, fontSize: 15 },
   retryButton: {
