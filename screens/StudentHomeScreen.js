@@ -17,12 +17,14 @@ import {
 } from 'react-native';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import StudentAttendanceScreen from './StudentAttendanceScreen';
 
 export default function StudentHomeScreen({ userId, fullName }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [sessionInfo, setSessionInfo] = useState(null); // { department, roll_no, year, term }
   const [syllabus, setSyllabus] = useState([]);
+  const [showAttendance, setShowAttendance] = useState(false);
 
   useEffect(() => {
     loadStudentData();
@@ -98,6 +100,10 @@ export default function StudentHomeScreen({ userId, fullName }) {
     );
   }
 
+  if (showAttendance) {
+    return <StudentAttendanceScreen onBack={() => setShowAttendance(false)} />;
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.greeting}>Hi, {fullName}</Text>
@@ -114,6 +120,10 @@ export default function StudentHomeScreen({ userId, fullName }) {
           {sessionInfo.term} {sessionInfo.year}
         </Text>
       </View>
+
+      <TouchableOpacity style={styles.attendanceButton} onPress={() => setShowAttendance(true)}>
+        <Text style={styles.attendanceButtonText}>View My Attendance</Text>
+      </TouchableOpacity>
 
       <Text style={styles.sectionTitle}>Syllabus</Text>
 
@@ -157,6 +167,14 @@ const styles = StyleSheet.create({
   cardLabel: { color: '#888', fontSize: 12, marginTop: 8 },
   cardValue: { color: '#fff', fontSize: 16, fontWeight: '600' },
   sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 8 },
+  attendanceButton: {
+    backgroundColor: '#1c1f26',
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  attendanceButtonText: { color: '#3b82f6', fontWeight: '600' },
   subjectRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
