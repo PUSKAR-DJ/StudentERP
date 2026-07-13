@@ -53,6 +53,7 @@ export default function ExamCellResultsScreen({ userId, onBack }) {
       );
       setDepartments(deptRows || []);
       setSessions(sessRows || []);
+      if (deptRows && deptRows.length === 1) setDeptId(deptRows[0].id);
       const current = (sessRows || []).find((s) => s.is_current);
       if (current) setSessionId(current.id);
     } catch (err) {
