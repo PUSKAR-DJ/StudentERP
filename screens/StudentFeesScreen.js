@@ -20,6 +20,7 @@ export default function StudentFeesScreen({ onBack }) {
   const [errorMsg, setErrorMsg] = useState(null);
   const [feeStats, setFeeStats] = useState({ totalDue: 0, totalPaid: 0, pending: 0 });
   const [feeRecords, setFeeRecords] = useState([]);
+  const [admissionFees, setAdmissionFees] = useState({ totalFees: 0, feesPerSem: 0 });
 
   useEffect(() => {
     loadFees();
@@ -29,6 +30,21 @@ export default function StudentFeesScreen({ onBack }) {
     setLoading(true);
     setErrorMsg(null);
     try {
+      // 1. Fetch student admission fees
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData?.user) {
+        const studentFees = await safeQuery(
+          supabase.from('students').select('total_fees, fees_per_sem').eq('id', userData.user.id).single()
+        );
+        if (studentFees) {
+          setAdmissionFees({
+            totalFees: parseFloat(studentFees.total_fees || 0).toFixed(2),
+            feesPerSem: parseFloat(studentFees.fees_per_sem || 0).toFixed(2),
+          });
+        }
+      }
+
+      // 2. Fetch fee session records
       const rows = await safeQuery(
         supabase
           .from('fees')
@@ -92,6 +108,18 @@ export default function StudentFeesScreen({ onBack }) {
 
       {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
+      {/* Admission Course Fee Layout Info */}
+      <View style={styles.admissionsBox}>
+        <View style={styles.admColumn}>
+          <Text style={styles.admLbl}>Total Course Fee</Text>
+          <Text style={styles.admVal}>₹{parseFloat(admissionFees.totalFees).toLocaleString('en-IN')}</Text>
+        </View>
+        <View style={[styles.admColumn, { borderLeftWidth: 1, borderColor: '#2a2d35' }]}>
+          <Text style={styles.admLbl}>Semester Fee Set</Text>
+          <Text style={styles.admVal}>₹{parseFloat(admissionFees.feesPerSem).toLocaleString('en-IN')}</Text>
+        </View>
+      </View>
+
       {feeRecords.length === 0 ? (
         <Text style={styles.emptyText}>No fee records found.</Text>
       ) : (
@@ -100,15 +128,15 @@ export default function StudentFeesScreen({ onBack }) {
           <View style={styles.summaryCard}>
             <View style={styles.statColumn}>
               <Text style={styles.statLabel}>Total Due</Text>
-              <Text style={styles.statValue}>${feeStats.totalDue}</Text>
+              <Text style={styles.statValue}>₹{parseFloat(feeStats.totalDue).toLocaleString('en-IN')}</Text>
             </View>
             <View style={[styles.statColumn, styles.borderLeftRight]}>
               <Text style={styles.statLabel}>Total Paid</Text>
-              <Text style={[styles.statValue, { color: '#4ade80' }]}>${feeStats.totalPaid}</Text>
+              <Text style={[styles.statValue, { color: '#4ade80' }]}>₹{parseFloat(feeStats.totalPaid).toLocaleString('en-IN')}</Text>
             </View>
             <View style={styles.statColumn}>
               <Text style={styles.statLabel}>Outstanding</Text>
-              <Text style={[styles.statValue, { color: '#ff6b6b' }]}>${feeStats.pending}</Text>
+              <Text style={[styles.statValue, { color: '#ff6b6b' }]}>₹{parseFloat(feeStats.pending).toLocaleString('en-IN')}</Text>
             </View>
           </View>
 
@@ -129,15 +157,15 @@ export default function StudentFeesScreen({ onBack }) {
                 <View style={styles.feeDetailsRow}>
                   <View>
                     <Text style={styles.detailLabel}>Amount Due</Text>
-                    <Text style={styles.detailValue}>${item.amount_due}</Text>
+                    <Text style={styles.detailValue}>₹{parseFloat(item.amount_due).toLocaleString('en-IN')}</Text>
                   </View>
                   <View>
                     <Text style={styles.detailLabel}>Paid</Text>
-                    <Text style={[styles.detailValue, { color: '#4ade80' }]}>${item.amount_paid}</Text>
+                    <Text style={[styles.detailValue, { color: '#4ade80' }]}>₹{parseFloat(item.amount_paid).toLocaleString('en-IN')}</Text>
                   </View>
                   <View>
                     <Text style={styles.detailLabel}>Balance</Text>
-                    <Text style={[styles.detailValue, { color: '#ff6b6b' }]}>${item.balance}</Text>
+                    <Text style={[styles.detailValue, { color: '#ff6b6b' }]}>₹{parseFloat(item.balance).toLocaleString('en-IN')}</Text>
                   </View>
                 </View>
               </View>
@@ -154,6 +182,19 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
   backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 16 },
+  admissionsBox: {
+    backgroundColor: '#1c1f26',
+    borderRadius: 10,
+    padding: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#3b82f6',
+  },
+  admColumn: { alignItems: 'center', flex: 1 },
+  admLbl: { color: '#888', fontSize: 10, marginBottom: 4 },
+  admVal: { color: '#3b82f6', fontSize: 14, fontWeight: '700' },
   summaryCard: {
     backgroundColor: '#1c1f26',
     borderRadius: 10,

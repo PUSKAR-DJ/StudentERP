@@ -94,6 +94,27 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
         namesById = Object.fromEntries(profileRows.map((p) => [p.id, p.full_name]));
       }
 
+      // Fetch student total_fees and fees_per_sem configuration from database
+      let studentDistsMap = {};
+      if (studentIds.length > 0) {
+        const studentDists = await safeQuery(
+          supabase.from('students').select('id, total_fees, fees_per_sem').in('id', studentIds)
+        );
+        studentDistsMap = Object.fromEntries((studentDists || []).map((sd) => [sd.id, sd]));
+      }
+
+      // Fetch historical sum of fees paid by student across all semesters
+      const allFeeHistory = await safeQuery(
+        supabase
+          .from('fees')
+          .select('student_id, amount_paid')
+          .in('student_id', studentIds.length ? studentIds : ['00000000-0000-0000-0000-000000000000'])
+      );
+      const paidToDateByStudent = {};
+      (allFeeHistory || []).forEach((fh) => {
+        paidToDateByStudent[fh.student_id] = (paidToDateByStudent[fh.student_id] || 0) + (parseFloat(fh.amount_paid) || 0);
+      });
+
       const existingFees = await safeQuery(
         supabase
           .from('fees')
@@ -103,18 +124,24 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
       );
       const existingByStudent = Object.fromEntries(existingFees.map((f) => [f.student_id, f]));
 
-      const builtStudents = studentSessionRows.map((s) => ({
-        student_id: s.student_id,
-        roll_no: s.roll_no,
-        full_name: namesById[s.student_id] || 'Unknown',
-      }));
+      const builtStudents = studentSessionRows.map((s) => {
+        const dist = studentDistsMap[s.student_id];
+        return {
+          student_id: s.student_id,
+          roll_no: s.roll_no,
+          full_name: namesById[s.student_id] || 'Unknown',
+          total_fees: dist?.total_fees || 0,
+          fees_per_sem: dist?.fees_per_sem || 0,
+          total_paid_to_date: paidToDateByStudent[s.student_id] || 0,
+        };
+      });
 
       const initialEntries = {};
       builtStudents.forEach((s) => {
         const existing = existingByStudent[s.student_id];
         initialEntries[s.student_id] = {
           id: existing?.id || null,
-          amount_due: existing?.amount_due != null ? String(existing.amount_due) : '',
+          amount_due: existing?.amount_due != null ? String(existing.amount_due) : String(s.fees_per_sem || ''),
           amount_paid: existing?.amount_paid != null ? String(existing.amount_paid) : '0',
           status: existing?.status || 'due',
         };
@@ -138,11 +165,46 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
     }));
   }
 
-  function cycleStatus(studentId) {
-    const current = entriesByStudent[studentId].status;
-    const idx = STATUS_OPTIONS.indexOf(current);
-    const next = STATUS_OPTIONS[(idx + 1) % STATUS_OPTIONS.length];
-    updateEntry(studentId, 'status', next);
+  function handleDueChange(studentId, val) {
+    const numericDue = parseFloat(val) || 0;
+    const currentPaid = parseFloat(entriesByStudent[studentId].amount_paid) || 0;
+
+    let autoStatus = 'due';
+    if (currentPaid >= numericDue && numericDue > 0) {
+      autoStatus = 'paid';
+    } else if (currentPaid > 0 && currentPaid < numericDue) {
+      autoStatus = 'partial';
+    }
+
+    setEntriesByStudent((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        amount_due: val,
+        status: autoStatus,
+      },
+    }));
+  }
+
+  function handlePaidChange(studentId, val) {
+    const numericPaid = parseFloat(val) || 0;
+    const currentDue = parseFloat(entriesByStudent[studentId].amount_due) || 0;
+
+    let autoStatus = 'due';
+    if (numericPaid >= currentDue && currentDue > 0) {
+      autoStatus = 'paid';
+    } else if (numericPaid > 0 && numericPaid < currentDue) {
+      autoStatus = 'partial';
+    }
+
+    setEntriesByStudent((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        amount_paid: val,
+        status: autoStatus,
+      },
+    }));
   }
 
   async function checkAndSaveFees() {
@@ -305,35 +367,61 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
                     )}
                   </View>
 
+                  {/* Admission Fees Configurations */}
+                  <View style={styles.feeDetailsBox}>
+                    <Text style={styles.admissionFeesText}>
+                      Course Fee: ₹{parseFloat(item.total_fees).toLocaleString('en-IN')}  |  Sem Fee: ₹{parseFloat(item.fees_per_sem).toLocaleString('en-IN')}
+                    </Text>
+                    <Text style={styles.paidToDateText}>
+                      Total Paid to date: ₹{parseFloat(item.total_paid_to_date).toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+
                   <View style={styles.row}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>Due ($)</Text>
+                      <Text style={styles.fieldLabel}>Due Amount (₹)</Text>
                       <TextInput
                         style={styles.amountInput}
                         keyboardType="numeric"
                         value={entry.amount_due}
-                        onChangeText={(v) => updateEntry(item.student_id, 'amount_due', v)}
+                        onChangeText={(v) => handleDueChange(item.student_id, v)}
                         placeholder="0"
                         placeholderTextColor="#666"
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>Paid ($)</Text>
+                      <Text style={styles.fieldLabel}>Paid Amount (₹)</Text>
                       <TextInput
                         style={styles.amountInput}
                         keyboardType="numeric"
                         value={entry.amount_paid}
-                        onChangeText={(v) => updateEntry(item.student_id, 'amount_paid', v)}
+                        onChangeText={(v) => handlePaidChange(item.student_id, v)}
                         placeholder="0"
                         placeholderTextColor="#666"
                       />
                     </View>
-                    <TouchableOpacity
-                      style={[styles.statusPill, styles[`status_${entry.status}`]]}
-                      onPress={() => cycleStatus(item.student_id)}
-                    >
-                      <Text style={styles.statusText}>{entry.status.toUpperCase()}</Text>
-                    </TouchableOpacity>
+                  </View>
+
+                  {/* Horizontal Pill Selector for Payment Status */}
+                  <View style={styles.statusRow}>
+                    <Text style={styles.statusLabel}>Status:</Text>
+                    {STATUS_OPTIONS.map((opt) => {
+                      const isActive = entry.status === opt;
+                      return (
+                        <TouchableOpacity
+                          key={opt}
+                          style={[
+                            styles.statusPill,
+                            isActive ? styles[`status_${opt}`] : styles.statusPillInactive,
+                          ]}
+                          onPress={() => updateEntry(item.student_id, 'status', opt)}
+                        >
+                          <Text style={[styles.statusText, !isActive && styles.statusTextInactive]}>
+                            {opt.toUpperCase()}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </View>
               );
@@ -394,7 +482,7 @@ export default function AccountsFeesScreen({ userId, onViewReceipt, onBack }) {
       <TouchableOpacity onPress={onBack}>
         <Text style={styles.backLink}>{'< Back'}</Text>
       </TouchableOpacity>
-      <Text style={styles.title}>Result Entry</Text>
+      <Text style={styles.title}>Fee Entry</Text>
       {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
       <Text style={styles.label}>Department</Text>
@@ -478,6 +566,22 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     marginBottom: 10,
   },
+  feeDetailsBox: {
+    backgroundColor: '#0f1115',
+    borderRadius: 6,
+    padding: 8,
+    marginBottom: 12,
+  },
+  admissionFeesText: {
+    color: '#3b82f6',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  paidToDateText: {
+    color: '#aaa',
+    fontSize: 11,
+    marginTop: 4,
+  },
   studentName: { color: '#fff', fontSize: 14, fontWeight: '600' },
   studentRoll: { color: '#888', fontSize: 11, marginTop: 2 },
   receiptButton: {
@@ -497,19 +601,31 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 13,
   },
-  statusPill: {
-    borderRadius: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    minWidth: 70,
+  statusRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 10,
+    gap: 6,
+    flexWrap: 'wrap',
   },
-  status_paid: { backgroundColor: '#1d3d2b' },
-  status_partial: { backgroundColor: '#3f3a1f' },
-  status_due: { backgroundColor: '#4a3f1f' },
-  status_overdue: { backgroundColor: '#4a1f1f' },
-  statusText: { color: '#fff', fontWeight: '700', fontSize: 10 },
+  statusLabel: { color: '#888', fontSize: 11, marginRight: 4 },
+  statusPill: {
+    borderRadius: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  statusPillInactive: {
+    backgroundColor: '#0f1115',
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  status_paid: { backgroundColor: '#1d3d2b', borderWidth: 1, borderColor: '#4ade80' },
+  status_partial: { backgroundColor: '#3f3a1f', borderWidth: 1, borderColor: '#f59e0b' },
+  status_due: { backgroundColor: '#2a2d35', borderWidth: 1, borderColor: '#888' },
+  status_overdue: { backgroundColor: '#4a1f1f', borderWidth: 1, borderColor: '#ef4444' },
+  statusText: { color: '#fff', fontWeight: '700', fontSize: 9 },
+  statusTextInactive: { color: '#888', fontWeight: '500' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
   saveButton: {

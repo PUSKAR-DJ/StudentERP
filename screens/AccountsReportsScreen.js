@@ -184,15 +184,15 @@ export default function AccountsReportsScreen({ onBack }) {
             <View style={styles.statsRow}>
               <View>
                 <Text style={styles.statLabel}>Total Billed</Text>
-                <Text style={styles.statValue}>${totalDue}</Text>
+                <Text style={styles.statValue}>₹{totalDue}</Text>
               </View>
               <View>
                 <Text style={styles.statLabel}>Collected</Text>
-                <Text style={[styles.statValue, { color: '#4ade80' }]}>${totalPaid}</Text>
+                <Text style={[styles.statValue, { color: '#4ade80' }]}>₹{totalPaid}</Text>
               </View>
               <View>
                 <Text style={styles.statLabel}>Outstanding</Text>
-                <Text style={[styles.statValue, { color: '#ff6b6b' }]}>${outstandingOverall}</Text>
+                <Text style={[styles.statValue, { color: '#ff6b6b' }]}>₹{outstandingOverall}</Text>
               </View>
             </View>
           </View>
@@ -214,15 +214,15 @@ export default function AccountsReportsScreen({ onBack }) {
               <View style={styles.miniStats}>
                 <View>
                   <Text style={styles.miniLabel}>Collected</Text>
-                  <Text style={[styles.miniValue, { color: '#4ade80' }]}>${dept.paid}</Text>
+                  <Text style={[styles.miniValue, { color: '#4ade80' }]}>₹{dept.paid}</Text>
                 </View>
                 <View>
                   <Text style={styles.miniLabel}>Billed</Text>
-                  <Text style={styles.miniValue}>${dept.due}</Text>
+                  <Text style={styles.miniValue}>₹{dept.due}</Text>
                 </View>
                 <View>
                   <Text style={styles.miniLabel}>Unpaid</Text>
-                  <Text style={[styles.miniValue, { color: '#ff6b6b' }]}>${dept.outstanding}</Text>
+                  <Text style={[styles.miniValue, { color: '#ff6b6b' }]}>₹{dept.outstanding}</Text>
                 </View>
               </View>
             </View>

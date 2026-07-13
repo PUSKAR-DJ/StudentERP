@@ -78,8 +78,8 @@ export default function AccountsAuditScreen({ onBack }) {
           id: log.id,
           studentName,
           editorName,
-          dueChange: `$${oldDue.toFixed(2)} → $${newDue.toFixed(2)}`,
-          paidChange: `$${oldPaid.toFixed(2)} → $${newPaid.toFixed(2)}`,
+          dueChange: `₹${oldDue.toFixed(2)} → ₹${newDue.toFixed(2)}`,
+          paidChange: `₹${oldPaid.toFixed(2)} → ₹${newPaid.toFixed(2)}`,
           reason: log.reason || 'Regular update',
           timestamp: new Date(log.created_at).toLocaleString(),
         };

@@ -43,6 +43,8 @@ export default function AdminAccountCreationScreen({ onBack }) {
   const [studentDeptId, setStudentDeptId] = useState(null);
   const [studentSessionId, setStudentSessionId] = useState(null);
   const [rollNo, setRollNo] = useState('');
+  const [totalFees, setTotalFees] = useState('0');
+  const [feesPerSem, setFeesPerSem] = useState('0');
 
   // Faculty-specific
   const [employeeId, setEmployeeId] = useState('');
@@ -88,6 +90,8 @@ export default function AdminAccountCreationScreen({ onBack }) {
     setRole('student');
     setStudentDeptId(null);
     setRollNo('');
+    setTotalFees('0');
+    setFeesPerSem('0');
     setEmployeeId('');
     setFacultyDeptIds([]);
   }
@@ -139,7 +143,7 @@ export default function AdminAccountCreationScreen({ onBack }) {
           password,
           org_user_id: orgUserId.trim(),
           full_name: fullName.trim(),
-          phone: phone.trim() || undefined,
+          phone: phone.trim() || null,
           role,
         },
         accessToken
@@ -158,6 +162,17 @@ export default function AdminAccountCreationScreen({ onBack }) {
           },
           accessToken
         );
+
+        // Update total_fees and fees_per_sem directly in the students table
+        const { error: updateErr } = await supabase
+          .from('students')
+          .update({
+            total_fees: parseFloat(totalFees || '0'),
+            fees_per_sem: parseFloat(feesPerSem || '0'),
+          })
+          .eq('id', created.user_id);
+
+        if (updateErr) throw updateErr;
       } else if (role === 'faculty') {
         await callEdgeFunction(
           'assign-faculty-departments',
@@ -306,6 +321,26 @@ export default function AdminAccountCreationScreen({ onBack }) {
               placeholder="CSE2026002"
               placeholderTextColor="#666"
               autoCapitalize="characters"
+            />
+
+            <Text style={styles.label}>Total Course Fees (₹)</Text>
+            <TextInput
+              style={styles.input}
+              value={totalFees}
+              onChangeText={setTotalFees}
+              placeholder="400000"
+              placeholderTextColor="#666"
+              keyboardType="numeric"
+            />
+
+            <Text style={styles.label}>Fees Per Semester (₹)</Text>
+            <TextInput
+              style={styles.input}
+              value={feesPerSem}
+              onChangeText={setFeesPerSem}
+              placeholder="50000"
+              placeholderTextColor="#666"
+              keyboardType="numeric"
             />
           </>
         )}

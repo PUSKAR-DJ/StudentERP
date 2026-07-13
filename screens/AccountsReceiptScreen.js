@@ -31,22 +31,23 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
       const fee = await safeQuery(
         supabase
           .from('fees')
-          .select('id, amount_due, amount_paid, status, updated_at, student_id, sessions(year, term)')
+          .select('id, student_id, session_id, amount_due, amount_paid, status, updated_at, sessions(year, term)')
           .eq('id', feeId)
           .single()
       );
 
-      // 2. Fetch student name and roll number
-      const [profile, studentSession] = await Promise.all([
+      // 2. Fetch student name, roll number and total fees/per sem fee configuration
+      const [profile, studentSession, studentFees] = await Promise.all([
         safeQuery(supabase.from('profiles').select('full_name, org_user_id').eq('id', fee.student_id).single()),
         safeQuery(
           supabase
             .from('student_sessions')
             .select('roll_no, departments(name)')
             .eq('student_id', fee.student_id)
-            .eq('session_id', fee.sessions.id)
+            .eq('session_id', fee.session_id)
             .maybeSingle()
         ),
+        safeQuery(supabase.from('students').select('total_fees, fees_per_sem').eq('id', fee.student_id).single()),
       ]);
 
       setReceiptData({
@@ -58,6 +59,8 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
         amountDue: parseFloat(fee.amount_due).toFixed(2),
         amountPaid: parseFloat(fee.amount_paid).toFixed(2),
         balance: (parseFloat(fee.amount_due) - parseFloat(fee.amount_paid)).toFixed(2),
+        totalFees: parseFloat(studentFees?.total_fees || 0).toFixed(2),
+        feesPerSem: parseFloat(studentFees?.fees_per_sem || 0).toFixed(2),
         status: fee.status,
         date: new Date(fee.updated_at).toLocaleString(),
       });
@@ -72,7 +75,7 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
     if (!receiptData) return;
     try {
       await Share.share({
-        message: `Student ERP Fee Receipt\n-----------------------\nReceipt No: ${receiptData.receiptNo}\nStudent: ${receiptData.studentName} (${receiptData.rollNo})\nSession: ${receiptData.session}\nAmount Paid: $${receiptData.amountPaid}\nOutstanding Balance: $${receiptData.balance}\nStatus: ${receiptData.status.toUpperCase()}\nDate: ${receiptData.date}`,
+        message: `Student ERP Fee Receipt\n-----------------------\nReceipt No: ${receiptData.receiptNo}\nStudent: ${receiptData.studentName} (${receiptData.rollNo})\nSession: ${receiptData.session}\nTotal Course Fee Set: ₹${receiptData.totalFees}\nSemester Fee Set: ₹${receiptData.feesPerSem}\nAmount Paid: ₹${receiptData.amountPaid}\nOutstanding Balance: ₹${receiptData.balance}\nStatus: ${receiptData.status.toUpperCase()}\nDate: ${receiptData.date}`,
       });
     } catch (error) {
       console.log('Share error:', error.message);
@@ -140,6 +143,14 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
             <Text style={styles.lbl}>Academic Session:</Text>
             <Text style={styles.val}>{receiptData.session}</Text>
           </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.lbl}>Total Course Fee:</Text>
+            <Text style={[styles.val, { color: '#3b82f6' }]}>₹{parseFloat(receiptData.totalFees).toLocaleString('en-IN')}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.lbl}>Semester Fee Set:</Text>
+            <Text style={[styles.val, { color: '#3b82f6' }]}>₹{parseFloat(receiptData.feesPerSem).toLocaleString('en-IN')}</Text>
+          </View>
         </View>
 
         {/* Table representation */}
@@ -149,18 +160,18 @@ export default function AccountsReceiptScreen({ feeId, onBack }) {
         </View>
 
         <View style={styles.tableRow}>
-          <Text style={styles.tdCol}>Tuition / Academic Fees</Text>
-          <Text style={[styles.tdCol, { textAlign: 'right' }]}>${receiptData.amountDue}</Text>
+          <Text style={styles.tdCol}>Tuition / Academic Fees (Current Sem)</Text>
+          <Text style={[styles.tdCol, { textAlign: 'right' }]}>₹{receiptData.amountDue}</Text>
         </View>
 
         <View style={styles.totalsBlock}>
           <View style={styles.totalsRow}>
             <Text style={styles.totalLbl}>Total Paid:</Text>
-            <Text style={[styles.totalVal, { color: '#4ade80' }]}>${receiptData.amountPaid}</Text>
+            <Text style={[styles.totalVal, { color: '#4ade80' }]}>₹{receiptData.amountPaid}</Text>
           </View>
           <View style={styles.totalsRow}>
             <Text style={styles.totalLbl}>Outstanding Balance:</Text>
-            <Text style={[styles.totalVal, { color: '#ff6b6b' }]}>${receiptData.balance}</Text>
+            <Text style={[styles.totalVal, { color: '#ff6b6b' }]}>₹{receiptData.balance}</Text>
           </View>
           <View style={styles.totalsRow}>
             <Text style={styles.totalLbl}>Payment Status:</Text>
