@@ -17,11 +17,11 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
