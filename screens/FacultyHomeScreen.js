@@ -8,10 +8,10 @@ import {
   View,
   Text,
   FlatList,
-  ActivityIndicator,
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 import FacultyAttendanceScreen from './FacultyAttendanceScreen';

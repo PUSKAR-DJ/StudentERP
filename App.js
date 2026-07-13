@@ -11,7 +11,8 @@
 // button can escape it.
 
 import React, { useEffect, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import ActivityIndicator from './lib/SafeIndicator';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabaseClient';
 import LoginScreen from './screens/LoginScreen';
