@@ -18,6 +18,7 @@ import LoginScreen from './screens/LoginScreen';
 import ForceResetPasswordScreen from './screens/ForceResetPasswordScreen';
 import HomePlaceholder from './screens/HomePlaceholder';
 import StudentHomeScreen from './screens/StudentHomeScreen';
+import FacultyHomeScreen from './screens/FacultyHomeScreen';
 
 function AppContent() {
   const [session, setSession] = useState(null);
@@ -124,6 +125,10 @@ function AppContent() {
 
   if (role === 'student') {
     return <StudentHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
+  }
+
+  if (role === 'faculty') {
+    return <FacultyHomeScreen userId={session.user.id} fullName={profile?.full_name} />;
   }
 
   return <HomePlaceholder role={role} fullName={profile?.full_name} />;
