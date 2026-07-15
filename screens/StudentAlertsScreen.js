@@ -43,6 +43,7 @@ export default function StudentAlertsScreen({ navigation }) {
   useEffect(() => {
     navigation.setOptions({
       title: 'Notifications',
+      headerLeft: () => null,
       headerRight: () => (
         <TouchableOpacity
           style={styles.avatarHeaderBtn}
@@ -144,7 +145,7 @@ export default function StudentAlertsScreen({ navigation }) {
           <Text style={styles.tabLabel}>Profile</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.tabIcon}>📊</Text>
+          <Text style={styles.tabIcon}>📝</Text>
           <Text style={styles.tabLabel}>Academics</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>

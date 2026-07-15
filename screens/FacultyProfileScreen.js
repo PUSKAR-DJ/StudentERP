@@ -53,6 +53,7 @@ export default function FacultyProfileScreen({ route, navigation }) {
   useEffect(() => {
     navigation.setOptions({
       title: 'My Profile',
+      headerLeft: () => null,
       headerRight: () => (
         <TouchableOpacity
           style={styles.avatarHeaderBtn}

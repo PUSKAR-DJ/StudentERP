@@ -10,29 +10,52 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
-export default function StudentFeesScreen({ route, navigation, onBack }) {
+export default function StudentFeesScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
   const [feeStats, setFeeStats] = useState({ totalDue: 0, totalPaid: 0, pending: 0 });
   const [feeRecords, setFeeRecords] = useState([]);
   const [admissionFees, setAdmissionFees] = useState({ totalFees: 0, feesPerSem: 0 });
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
+
+  // Hardware back: goBack (sub-screen navigated from Home)
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
 
   useEffect(() => {
     loadFees();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase.from('profiles').select('full_name').eq('id', user.id).single()
+          .then(({ data }) => { if (data) setUserName(data.full_name || ''); });
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'My Fee Status',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
 
   async function loadFees() {
     setLoading(true);
@@ -107,89 +130,93 @@ export default function StudentFeesScreen({ route, navigation, onBack }) {
   }
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
+    <>
+      <View style={styles.container}>
+        <Text style={styles.title}>My Fee Status</Text>
 
-      <Text style={styles.title}>My Fee Status</Text>
+        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-      {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
-
-      {/* Admission Course Fee Layout Info */}
-      <View style={styles.admissionsBox}>
-        <View style={styles.admColumn}>
-          <Text style={styles.admLbl}>Total Course Fee</Text>
-          <Text style={styles.admVal}>₹{parseFloat(admissionFees.totalFees).toLocaleString('en-IN')}</Text>
+        {/* Admission Course Fee Layout Info */}
+        <View style={styles.admissionsBox}>
+          <View style={styles.admColumn}>
+            <Text style={styles.admLbl}>Total Course Fee</Text>
+            <Text style={styles.admVal}>₹{parseFloat(admissionFees.totalFees).toLocaleString('en-IN')}</Text>
+          </View>
+          <View style={[styles.admColumn, { borderLeftWidth: 1, borderColor: '#2a2d35' }]}>
+            <Text style={styles.admLbl}>Semester Fee Set</Text>
+            <Text style={styles.admVal}>₹{parseFloat(admissionFees.feesPerSem).toLocaleString('en-IN')}</Text>
+          </View>
         </View>
-        <View style={[styles.admColumn, { borderLeftWidth: 1, borderColor: '#2a2d35' }]}>
-          <Text style={styles.admLbl}>Semester Fee Set</Text>
-          <Text style={styles.admVal}>₹{parseFloat(admissionFees.feesPerSem).toLocaleString('en-IN')}</Text>
-        </View>
+
+        {feeRecords.length === 0 ? (
+          <Text style={styles.emptyText}>No fee records found.</Text>
+        ) : (
+          <>
+            {/* Summary Dashboard Card */}
+            <View style={styles.summaryCard}>
+              <View style={styles.statColumn}>
+                <Text style={styles.statLabel}>Total Due</Text>
+                <Text style={styles.statValue}>₹{parseFloat(feeStats.totalDue).toLocaleString('en-IN')}</Text>
+              </View>
+              <View style={[styles.statColumn, styles.borderLeftRight]}>
+                <Text style={styles.statLabel}>Total Paid</Text>
+                <Text style={[styles.statValue, { color: '#4ade80' }]}>₹{parseFloat(feeStats.totalPaid).toLocaleString('en-IN')}</Text>
+              </View>
+              <View style={styles.statColumn}>
+                <Text style={styles.statLabel}>Outstanding</Text>
+                <Text style={[styles.statValue, { color: '#ff6b6b' }]}>₹{parseFloat(feeStats.pending).toLocaleString('en-IN')}</Text>
+              </View>
+            </View>
+
+            {/* Fee Records List */}
+            <Text style={styles.sectionHeader}>Session Breakdown</Text>
+            <FlatList
+              data={feeRecords}
+              keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={{ paddingBottom: 40 }}
+              renderItem={({ item }) => (
+                <View style={styles.feeCard}>
+                  <View style={styles.feeCardHeader}>
+                    <Text style={styles.sessionTitle}>{item.sessionName}</Text>
+                    <View style={[styles.statusBadge, styles[`status_${item.status}`]]}>
+                      <Text style={styles.statusText}>{item.status.toUpperCase()}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.feeDetailsRow}>
+                    <View>
+                      <Text style={styles.detailLabel}>Amount Due</Text>
+                      <Text style={styles.detailValue}>₹{parseFloat(item.amount_due).toLocaleString('en-IN')}</Text>
+                    </View>
+                    <View>
+                      <Text style={styles.detailLabel}>Paid</Text>
+                      <Text style={[styles.detailValue, { color: '#4ade80' }]}>₹{parseFloat(item.amount_paid).toLocaleString('en-IN')}</Text>
+                    </View>
+                    <View>
+                      <Text style={styles.detailLabel}>Balance</Text>
+                      <Text style={[styles.detailValue, { color: '#ff6b6b' }]}>₹{parseFloat(item.balance).toLocaleString('en-IN')}</Text>
+                    </View>
+                  </View>
+                </View>
+              )}
+            />
+          </>
+        )}
       </View>
 
-      {feeRecords.length === 0 ? (
-        <Text style={styles.emptyText}>No fee records found.</Text>
-      ) : (
-        <>
-          {/* Summary Dashboard Card */}
-          <View style={styles.summaryCard}>
-            <View style={styles.statColumn}>
-              <Text style={styles.statLabel}>Total Due</Text>
-              <Text style={styles.statValue}>₹{parseFloat(feeStats.totalDue).toLocaleString('en-IN')}</Text>
-            </View>
-            <View style={[styles.statColumn, styles.borderLeftRight]}>
-              <Text style={styles.statLabel}>Total Paid</Text>
-              <Text style={[styles.statValue, { color: '#4ade80' }]}>₹{parseFloat(feeStats.totalPaid).toLocaleString('en-IN')}</Text>
-            </View>
-            <View style={styles.statColumn}>
-              <Text style={styles.statLabel}>Outstanding</Text>
-              <Text style={[styles.statValue, { color: '#ff6b6b' }]}>₹{parseFloat(feeStats.pending).toLocaleString('en-IN')}</Text>
-            </View>
-          </View>
-
-          {/* Fee Records List */}
-          <Text style={styles.sectionHeader}>Session Breakdown</Text>
-          <FlatList
-            data={feeRecords}
-            keyExtractor={(item) => String(item.id)}
-            contentContainerStyle={{ paddingBottom: 40 }}
-            renderItem={({ item }) => (
-              <View style={styles.feeCard}>
-                <View style={styles.feeCardHeader}>
-                  <Text style={styles.sessionTitle}>{item.sessionName}</Text>
-                  <View style={[styles.statusBadge, styles[`status_${item.status}`]]}>
-                    <Text style={styles.statusText}>{item.status.toUpperCase()}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.feeDetailsRow}>
-                  <View>
-                    <Text style={styles.detailLabel}>Amount Due</Text>
-                    <Text style={styles.detailValue}>₹{parseFloat(item.amount_due).toLocaleString('en-IN')}</Text>
-                  </View>
-                  <View>
-                    <Text style={styles.detailLabel}>Paid</Text>
-                    <Text style={[styles.detailValue, { color: '#4ade80' }]}>₹{parseFloat(item.amount_paid).toLocaleString('en-IN')}</Text>
-                  </View>
-                  <View>
-                    <Text style={styles.detailLabel}>Balance</Text>
-                    <Text style={[styles.detailValue, { color: '#ff6b6b' }]}>₹{parseFloat(item.balance).toLocaleString('en-IN')}</Text>
-                  </View>
-                </View>
-              </View>
-            )}
-          />
-        </>
-      )}
-    </View>
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+        roleLabel="Student Account"
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 16 },
   admissionsBox: {
     backgroundColor: '#1c1f26',
@@ -255,4 +282,14 @@ const styles = StyleSheet.create({
   detailValue: { color: '#ddd', fontSize: 13, fontWeight: '600' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 40 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

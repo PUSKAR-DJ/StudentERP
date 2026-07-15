@@ -45,6 +45,7 @@ export default function StudentResultsScreen({ route, navigation }) {
   useEffect(() => {
     navigation.setOptions({
       title: 'Exam Results',
+      headerLeft: () => null,
       headerRight: () => (
         <TouchableOpacity
           style={styles.avatarHeaderBtn}
@@ -218,7 +219,7 @@ export default function StudentResultsScreen({ route, navigation }) {
           <Text style={styles.tabLabel}>Profile</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
-          <Text style={styles.tabIcon}>📊</Text>
+          <Text style={styles.tabIcon}>📝</Text>
           <Text style={[styles.tabLabel, styles.tabLabelActive]}>Academics</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>

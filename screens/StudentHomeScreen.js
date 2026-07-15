@@ -160,19 +160,9 @@ export default function StudentHomeScreen({ route, navigation }) {
             <Text style={styles.gridBtnText}>Attendance</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentResults')}>
-            <Text style={styles.gridEmoji}>📝</Text>
-            <Text style={styles.gridBtnText}>Results</Text>
-          </TouchableOpacity>
-
           <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentFees')}>
             <Text style={styles.gridEmoji}>💵</Text>
             <Text style={styles.gridBtnText}>Fees Status</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentProfile')}>
-            <Text style={styles.gridEmoji}>👤</Text>
-            <Text style={styles.gridBtnText}>My Profile</Text>
           </TouchableOpacity>
         </View>
 
@@ -201,7 +191,7 @@ export default function StudentHomeScreen({ route, navigation }) {
           <Text style={styles.tabLabel}>Profile</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.tabIcon}>📊</Text>
+          <Text style={styles.tabIcon}>📝</Text>
           <Text style={styles.tabLabel}>Academics</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>

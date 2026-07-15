@@ -45,6 +45,7 @@ export default function FacultyAlertsScreen({ route, navigation }) {
   useEffect(() => {
     navigation.setOptions({
       title: 'Notifications',
+      headerLeft: () => null,
       headerRight: () => (
         <TouchableOpacity
           style={styles.avatarHeaderBtn}

@@ -63,6 +63,7 @@ export default function StudentProfileScreen({ route, navigation }) {
   useEffect(() => {
     navigation.setOptions({
       title: 'My Profile',
+      headerLeft: () => null,
       headerRight: () => (
         <TouchableOpacity
           style={styles.avatarHeaderBtn}
@@ -284,7 +285,7 @@ export default function StudentProfileScreen({ route, navigation }) {
           <Text style={[styles.tabLabel, styles.tabLabelActive]}>Profile</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.tabIcon}>📊</Text>
+          <Text style={styles.tabIcon}>📝</Text>
           <Text style={styles.tabLabel}>Academics</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>

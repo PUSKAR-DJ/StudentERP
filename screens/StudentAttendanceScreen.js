@@ -16,28 +16,51 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
-export default function StudentAttendanceScreen({ route, navigation, onBack }) {
+export default function StudentAttendanceScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
   const [summary, setSummary] = useState([]); // [{ subject_name, present, total, pct }]
   const [entries, setEntries] = useState([]); // [{ class_date, subject_name, status }]
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
+
+  // Hardware back: goBack (sub-screen navigated from Home)
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
 
   useEffect(() => {
     loadAttendance();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase.from('profiles').select('full_name').eq('id', user.id).single()
+          .then(({ data }) => { if (data) setUserName(data.full_name || ''); });
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'My Attendance',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
 
   async function loadAttendance() {
     setLoading(true);
@@ -139,63 +162,68 @@ export default function StudentAttendanceScreen({ route, navigation, onBack }) {
   }
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
+    <>
+      <View style={styles.container}>
+        <Text style={styles.title}>My Attendance</Text>
 
-      <Text style={styles.title}>My Attendance</Text>
+        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-      {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+        {summary.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>By Subject</Text>
+            {summary.map((s) => (
+              <View key={s.subject_name} style={styles.summaryRow}>
+                <Text style={styles.summarySubject}>{s.subject_name}</Text>
+                <Text
+                  style={[
+                    styles.summaryPct,
+                    s.pct < 75 ? styles.pctLow : styles.pctOk,
+                  ]}
+                >
+                  {s.pct}% ({s.present}/{s.total})
+                </Text>
+              </View>
+            ))}
+          </>
+        )}
 
-      {summary.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>By Subject</Text>
-          {summary.map((s) => (
-            <View key={s.subject_name} style={styles.summaryRow}>
-              <Text style={styles.summarySubject}>{s.subject_name}</Text>
-              <Text
+        <Text style={styles.sectionTitle}>Recent</Text>
+
+        <FlatList
+          data={entries}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={{ paddingBottom: 40 }}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No attendance records yet.</Text>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.entryRow}>
+              <View>
+                <Text style={styles.entryDate}>{item.class_date}</Text>
+                <Text style={styles.entrySubject}>{item.subject_name}</Text>
+              </View>
+              <View
                 style={[
-                  styles.summaryPct,
-                  s.pct < 75 ? styles.pctLow : styles.pctOk,
+                  styles.statusPill,
+                  item.status === 'present' ? styles.presentPill : styles.absentPill,
                 ]}
               >
-                {s.pct}% ({s.present}/{s.total})
-              </Text>
+                <Text style={styles.statusText}>
+                  {item.status === 'present' ? 'Present' : 'Absent'}
+                </Text>
+              </View>
             </View>
-          ))}
-        </>
-      )}
+          )}
+        />
+      </View>
 
-      <Text style={styles.sectionTitle}>Recent</Text>
-
-      <FlatList
-        data={entries}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{ paddingBottom: 40 }}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No attendance records yet.</Text>
-        }
-        renderItem={({ item }) => (
-          <View style={styles.entryRow}>
-            <View>
-              <Text style={styles.entryDate}>{item.class_date}</Text>
-              <Text style={styles.entrySubject}>{item.subject_name}</Text>
-            </View>
-            <View
-              style={[
-                styles.statusPill,
-                item.status === 'present' ? styles.presentPill : styles.absentPill,
-              ]}
-            >
-              <Text style={styles.statusText}>
-                {item.status === 'present' ? 'Present' : 'Absent'}
-              </Text>
-            </View>
-          </View>
-        )}
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+        roleLabel="Student Account"
       />
-    </View>
+    </>
   );
 }
 
@@ -208,7 +236,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0f1115',
     padding: 24,
   },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 22, fontWeight: '700', color: '#fff', marginBottom: 16 },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 12, marginBottom: 8 },
   summaryRow: {
@@ -239,4 +266,14 @@ const styles = StyleSheet.create({
   statusText: { color: '#fff', fontWeight: '600', fontSize: 12 },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });
