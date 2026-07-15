@@ -13,14 +13,18 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
-export default function HeadHomeScreen({ fullName }) {
+export default function HeadHomeScreen({ route, navigation }) {
+  const { fullName } = route.params || {};
   const [viewMode, setViewMode] = useState('dashboard'); // 'dashboard' | 'directory'
   const [tab, setTab] = useState('students'); // 'students' | 'faculty' (used in directory)
+  const [menuVisible, setMenuVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -44,6 +48,24 @@ export default function HeadHomeScreen({ fullName }) {
   useEffect(() => {
     loadLookups();
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'Executive Dashboard',
+      headerLeft: () => null,
+      headerRight: () => (
+        <TouchableOpacity style={styles.avatarHeaderBtn} onPress={() => setMenuVisible(true)}>
+          <Text style={styles.avatarMiniText}>{(fullName || 'H').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      BackHandler.exitApp();
+      return true;
+    });
+    return () => backHandler.remove();
+  }, [navigation, fullName]);
 
   useEffect(() => {
     if (selectedSessionId) {
@@ -214,7 +236,8 @@ export default function HeadHomeScreen({ fullName }) {
   }
 
   return (
-    <View style={styles.container}>
+    <>
+      <View style={styles.container}>
       {/* Top Header */}
       <View style={styles.header}>
         <View>
@@ -265,7 +288,7 @@ export default function HeadHomeScreen({ fullName }) {
               <Text style={styles.statNum}>{totalStudents}</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Faculty</Text>
+              <Text style={styles.statLabel}>Assigned Faculty</Text>
               <Text style={styles.statNum}>{totalFaculty}</Text>
             </View>
             <View style={styles.statBox}>
@@ -302,7 +325,7 @@ export default function HeadHomeScreen({ fullName }) {
                 </View>
                 <View style={styles.miniStat}>
                   <Text style={styles.miniLabel}>Unpaid Fees</Text>
-                  <Text style={[styles.miniVal, { color: '#ff6b6b' }]}>${dept.outstandingFees}</Text>
+                  <Text style={[styles.miniVal, { color: '#ff6b6b' }]}>₹{dept.outstandingFees}</Text>
                 </View>
               </View>
             </View>
@@ -391,11 +414,15 @@ export default function HeadHomeScreen({ fullName }) {
         </View>
       )}
 
-      {/* Global Logout */}
-      <TouchableOpacity style={styles.signOutButton} onPress={() => supabase.auth.signOut()}>
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </TouchableOpacity>
-    </View>
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={fullName}
+        roleLabel="Institution Head"
+      />
+    </>
   );
 }
 
@@ -441,7 +468,15 @@ const styles = StyleSheet.create({
   rowName: { color: '#fff', fontSize: 13, fontWeight: '600' },
   rowMeta: { color: '#888', fontSize: 11 },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
-  signOutButton: { alignSelf: 'center', paddingVertical: 10, marginTop: 8 },
-  signOutText: { color: '#888', fontSize: 13 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
 });
