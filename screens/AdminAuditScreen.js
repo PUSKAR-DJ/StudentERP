@@ -13,17 +13,20 @@ import {
   StyleSheet,
   TextInput,
   ScrollView,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
-export default function AdminAuditScreen({ route, navigation, onBack }) {
+export default function AdminAuditScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [logs, setLogs] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedLogId, setExpandedLogId] = useState(null);
+  const [menuVisible, setMenuVisible] = useState(false);
 
   useEffect(() => {
     loadAuditLogs();
@@ -47,13 +50,25 @@ export default function AdminAuditScreen({ route, navigation, onBack }) {
     }
   }
 
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
+  // Hardware back
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>A</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
 
   const filteredLogs = logs.filter((log) => {
     const query = searchQuery.toLowerCase();
@@ -80,10 +95,8 @@ export default function AdminAuditScreen({ route, navigation, onBack }) {
   }
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
+    <>
+      <View style={styles.container}>
 
       <Text style={styles.title}>System Audit Trail</Text>
       <Text style={styles.subtitle}>{logs.length} changes logged</Text>
@@ -177,6 +190,14 @@ export default function AdminAuditScreen({ route, navigation, onBack }) {
         }}
       />
     </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName="Admin"
+        roleLabel="Admin Account"
+      />
+    </>
   );
 }
 
@@ -251,4 +272,14 @@ const styles = StyleSheet.create({
     borderColor: '#2a2d35',
   },
   jsonText: { color: '#a78bfa', fontSize: 10, fontFamily: 'monospace' },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

@@ -17,25 +17,40 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 const TERMS = ['Autumn', 'Spring', 'Summer'];
 
-export default function AdminSessionScreen({ route, navigation, onBack }) {
+export default function AdminSessionScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [sessions, setSessions] = useState([]);
+  const [menuVisible, setMenuVisible] = useState(false);
 
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
+  // Hardware back
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>A</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
 
   const [editingId, setEditingId] = useState(null);
   const [year, setYear] = useState(String(new Date().getFullYear()));
@@ -176,16 +191,13 @@ export default function AdminSessionScreen({ route, navigation, onBack }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={styles.container}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={styles.backLink}>{'< Back'}</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.title}>Manage Sessions</Text>
+    <>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.container}>
+          <Text style={styles.title}>Manage Sessions</Text>
 
         {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
@@ -297,8 +309,16 @@ export default function AdminSessionScreen({ route, navigation, onBack }) {
             </View>
           )}
         />
-      </View>
-    </KeyboardAvoidingView>
+        </View>
+      </KeyboardAvoidingView>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName="Admin"
+        roleLabel="Admin Account"
+      />
+    </>
   );
 }
 
@@ -348,4 +368,14 @@ const styles = StyleSheet.create({
   deletePillText: { color: '#ff6b6b', fontSize: 12, fontWeight: '600' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

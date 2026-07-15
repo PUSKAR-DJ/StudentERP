@@ -12,21 +12,44 @@ import {
   FlatList,
   StyleSheet,
   Alert,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 export default function AdminAnnouncementsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
+  const [menuVisible, setMenuVisible] = useState(false);
 
   // Form states
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [targetRole, setTargetRole] = useState('all'); // 'all' | 'student' | 'faculty'
+
+  // Hardware back
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>A</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
 
   useEffect(() => {
     loadAnnouncements();
@@ -120,7 +143,8 @@ export default function AdminAnnouncementsScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
+    <>
+      <View style={styles.container}>
       <Text style={styles.title}>Publish Announcement</Text>
       {errorMsg && <Text style={styles.error}>{errorMsg}</Text>}
 
@@ -199,7 +223,15 @@ export default function AdminAnnouncementsScreen({ navigation }) {
           );
         }}
       />
-    </View>
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName="Admin"
+        roleLabel="Admin Account"
+      />
+    </>
   );
 }
 
@@ -271,4 +303,14 @@ const styles = StyleSheet.create({
   deleteEmoji: { fontSize: 16, padding: 4 },
   cardContent: { color: '#ccc', fontSize: 13, lineHeight: 18, marginBottom: 8 },
   cardDate: { color: '#666', fontSize: 11, alignSelf: 'flex-end' },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

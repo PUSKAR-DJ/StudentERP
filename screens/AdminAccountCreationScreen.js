@@ -20,23 +20,39 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 const ROLES = ['student', 'faculty', 'head', 'admin', 'exam_cell', 'accounts'];
 
-export default function AdminAccountCreationScreen({ route, navigation, onBack }) {
+export default function AdminAccountCreationScreen({ route, navigation }) {
   const [departments, setDepartments] = useState([]);
+  const [menuVisible, setMenuVisible] = useState(false);
 
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
+  // Hardware back returns to admin home
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>A</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
+
   const [sessions, setSessions] = useState([]);
   const [loadingLookups, setLoadingLookups] = useState(true);
 
@@ -371,18 +387,15 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={styles.backLink}>{'< Back'}</Text>
-        </TouchableOpacity>
+    <>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+          <Text style={styles.title}>Create Account</Text>
 
-        <Text style={styles.title}>Create Account</Text>
-
-        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+          {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
         {/* Mode Toggle Selector */}
         <View style={styles.modeToggleRow}>
@@ -653,6 +666,14 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
         )}
       </ScrollView>
     </KeyboardAvoidingView>
+
+    <GlassMenu
+      visible={menuVisible}
+      onClose={() => setMenuVisible(false)}
+      userName="Admin"
+      roleLabel="Admin Account"
+    />
+  </>
   );
 }
 
@@ -774,4 +795,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     flex: 1,
   },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });
