@@ -52,11 +52,11 @@ Deno.serve(async (req) => {
 
     // --- Validate body ---
     const body = await req.json();
-    const { user_id, admission_session_id, department_id, roll_no } = body;
+    const { user_id, admission_session_id, department_id, roll_no, course_id } = body;
 
-    if (!user_id || !admission_session_id || !department_id || !roll_no) {
+    if (!user_id || !admission_session_id || !department_id || !roll_no || !course_id) {
       return jsonResponse(
-        { error: "user_id, admission_session_id, department_id, and roll_no are required" },
+        { error: "user_id, admission_session_id, department_id, roll_no, and course_id are required" },
         400
       );
     }
@@ -72,10 +72,10 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Target user does not hold the student role" }, 400);
     }
 
-    // --- Create students row (idempotent) ---
+    // --- Create students row (idempotent) with course_id ---
     const { error: studentErr } = await adminClient
       .from("students")
-      .upsert({ id: user_id, admission_session_id }, { onConflict: "id" });
+      .upsert({ id: user_id, admission_session_id, course_id }, { onConflict: "id" });
 
     if (studentErr) {
       return jsonResponse({ error: `Failed to create students row: ${studentErr.message}` }, 400);

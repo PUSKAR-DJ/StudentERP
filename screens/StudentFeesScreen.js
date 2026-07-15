@@ -42,12 +42,12 @@ export default function StudentFeesScreen({ route, navigation, onBack }) {
       const { data: userData } = await supabase.auth.getUser();
       if (userData?.user) {
         const studentFees = await safeQuery(
-          supabase.from('students').select('total_fees, fees_per_sem').eq('id', userData.user.id).single()
+          supabase.from('students').select('courses(total_fees, fees_per_sem)').eq('id', userData.user.id).single()
         );
         if (studentFees) {
           setAdmissionFees({
-            totalFees: parseFloat(studentFees.total_fees || 0).toFixed(2),
-            feesPerSem: parseFloat(studentFees.fees_per_sem || 0).toFixed(2),
+            totalFees: parseFloat(studentFees.courses?.total_fees || 0).toFixed(2),
+            feesPerSem: parseFloat(studentFees.courses?.fees_per_sem || 0).toFixed(2),
           });
         }
       }

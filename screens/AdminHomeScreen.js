@@ -46,6 +46,14 @@ export default function AdminHomeScreen({ route, navigation }) {
         </View>
       </TouchableOpacity>
 
+      <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AdminAudit')}>
+        <Text style={styles.actionEmoji}>🔍</Text>
+        <View>
+          <Text style={styles.actionButtonText}>Audit Trail</Text>
+          <Text style={styles.actionHint}>Inspect system changes, actors, and reasons</Text>
+        </View>
+      </TouchableOpacity>
+
       <TouchableOpacity style={styles.signOutButton} onPress={() => supabase.auth.signOut()}>
         <Text style={styles.signOutText}>Sign Out</Text>
       </TouchableOpacity>

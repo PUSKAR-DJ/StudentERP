@@ -57,7 +57,7 @@ export default function AccountsReceiptScreen({ route, navigation, feeId: propFe
             .eq('session_id', fee.session_id)
             .maybeSingle()
         ),
-        safeQuery(supabase.from('students').select('total_fees, fees_per_sem').eq('id', fee.student_id).single()),
+        safeQuery(supabase.from('students').select('courses(total_fees, fees_per_sem)').eq('id', fee.student_id).single()),
       ]);
 
       setReceiptData({
@@ -69,8 +69,8 @@ export default function AccountsReceiptScreen({ route, navigation, feeId: propFe
         amountDue: parseFloat(fee.amount_due).toFixed(2),
         amountPaid: parseFloat(fee.amount_paid).toFixed(2),
         balance: (parseFloat(fee.amount_due) - parseFloat(fee.amount_paid)).toFixed(2),
-        totalFees: parseFloat(studentFees?.total_fees || 0).toFixed(2),
-        feesPerSem: parseFloat(studentFees?.fees_per_sem || 0).toFixed(2),
+        totalFees: parseFloat(studentFees?.courses?.total_fees || 0).toFixed(2),
+        feesPerSem: parseFloat(studentFees?.courses?.fees_per_sem || 0).toFixed(2),
         status: fee.status,
         date: new Date(fee.updated_at).toLocaleString(),
       });

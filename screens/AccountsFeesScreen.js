@@ -116,7 +116,7 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
       let studentDistsMap = {};
       if (studentIds.length > 0) {
         const studentDists = await safeQuery(
-          supabase.from('students').select('id, total_fees, fees_per_sem').in('id', studentIds)
+          supabase.from('students').select('id, courses(total_fees, fees_per_sem)').in('id', studentIds)
         );
         studentDistsMap = Object.fromEntries((studentDists || []).map((sd) => [sd.id, sd]));
       }
@@ -148,8 +148,8 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
           student_id: s.student_id,
           roll_no: s.roll_no,
           full_name: namesById[s.student_id] || 'Unknown',
-          total_fees: dist?.total_fees || 0,
-          fees_per_sem: dist?.fees_per_sem || 0,
+          total_fees: dist?.courses?.total_fees || 0,
+          fees_per_sem: dist?.courses?.fees_per_sem || 0,
           total_paid_to_date: paidToDateByStudent[s.student_id] || 0,
         };
       });

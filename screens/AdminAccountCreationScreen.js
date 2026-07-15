@@ -51,8 +51,8 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
   const [studentDeptId, setStudentDeptId] = useState(null);
   const [studentSessionId, setStudentSessionId] = useState(null);
   const [rollNo, setRollNo] = useState('');
-  const [totalFees, setTotalFees] = useState('0');
-  const [feesPerSem, setFeesPerSem] = useState('0');
+  const [courses, setCourses] = useState([]);
+  const [selectedCourseId, setSelectedCourseId] = useState(null);
 
   // Faculty-specific
   const [employeeId, setEmployeeId] = useState('');
@@ -71,13 +71,18 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
       const sessRows = await safeQuery(
         supabase.from('sessions').select('id, year, term, is_current').order('year', { ascending: false })
       );
+      const courseRows = await safeQuery(
+        supabase.from('courses').select('id, name, degree, department_id')
+      );
       setDepartments(deptRows || []);
       setSessions(sessRows || []);
+      setCourses(courseRows || []);
 
       const current = (sessRows || []).find((s) => s.is_current);
       if (current) setStudentSessionId(current.id);
+      if (courseRows && courseRows.length > 0) setSelectedCourseId(courseRows[0].id);
     } catch (err) {
-      setErrorMsg('Failed to load departments/sessions: ' + err.message);
+      setErrorMsg('Failed to load departments/sessions/courses: ' + err.message);
     } finally {
       setLoadingLookups(false);
     }
@@ -160,27 +165,24 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
       // Step 2: department/session assignment, only for the two roles
       // that actually need one.
       if (role === 'student') {
+        const chosenCourse = courses.find((c) => c.id === selectedCourseId);
+        const resolvedDeptId = chosenCourse?.department_id;
+
+        if (!resolvedDeptId) {
+          throw new Error('The selected course is not linked to a department. Please seed a department link first.');
+        }
+
         await callEdgeFunction(
           'assign-student-department',
           {
             user_id: created.user_id,
             admission_session_id: studentSessionId,
-            department_id: studentDeptId,
+            department_id: resolvedDeptId,
             roll_no: rollNo.trim(),
+            course_id: selectedCourseId,
           },
           accessToken
         );
-
-        // Update total_fees and fees_per_sem directly in the students table
-        const { error: updateErr } = await supabase
-          .from('students')
-          .update({
-            total_fees: parseFloat(totalFees || '0'),
-            fees_per_sem: parseFloat(feesPerSem || '0'),
-          })
-          .eq('id', created.user_id);
-
-        if (updateErr) throw updateErr;
       } else if (role === 'faculty') {
         await callEdgeFunction(
           'assign-faculty-departments',
@@ -289,21 +291,6 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
 
         {role === 'student' && (
           <>
-            <Text style={styles.label}>Department</Text>
-            <View style={styles.pillRow}>
-              {departments.map((d) => (
-                <TouchableOpacity
-                  key={d.id}
-                  style={[styles.pill, studentDeptId === d.id && styles.pillActive]}
-                  onPress={() => setStudentDeptId(d.id)}
-                >
-                  <Text style={[styles.pillText, studentDeptId === d.id && styles.pillTextActive]}>
-                    {d.code}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
             <Text style={styles.label}>Session (admission)</Text>
             <View style={styles.pillRow}>
               {sessions.map((s) => (
@@ -331,25 +318,29 @@ export default function AdminAccountCreationScreen({ route, navigation, onBack }
               autoCapitalize="characters"
             />
 
-            <Text style={styles.label}>Total Course Fees (₹)</Text>
-            <TextInput
-              style={styles.input}
-              value={totalFees}
-              onChangeText={setTotalFees}
-              placeholder="400000"
-              placeholderTextColor="#666"
-              keyboardType="numeric"
-            />
-
-            <Text style={styles.label}>Fees Per Semester (₹)</Text>
-            <TextInput
-              style={styles.input}
-              value={feesPerSem}
-              onChangeText={setFeesPerSem}
-              placeholder="50000"
-              placeholderTextColor="#666"
-              keyboardType="numeric"
-            />
+            <Text style={styles.label}>Course Allocation</Text>
+            {courses.length === 0 ? (
+              <Text style={styles.hintText}>No courses registered. Seed them first.</Text>
+            ) : (
+              <View style={styles.pillRow}>
+                {courses.map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[styles.pill, selectedCourseId === c.id && styles.pillActive]}
+                    onPress={() => setSelectedCourseId(c.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        selectedCourseId === c.id && styles.pillTextActive,
+                      ]}
+                    >
+                      {c.degree} ({c.name})
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </>
         )}
 

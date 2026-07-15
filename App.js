@@ -41,6 +41,7 @@ import AdminDepartmentScreen from './screens/AdminDepartmentScreen';
 import AdminSessionScreen from './screens/AdminSessionScreen';
 import AdminAccountListScreen from './screens/AdminAccountListScreen';
 import AdminAccountCreationScreen from './screens/AdminAccountCreationScreen';
+import AdminAuditScreen from './screens/AdminAuditScreen';
 
 import ExamCellHomeScreen from './screens/ExamCellHomeScreen';
 import ExamCellResultsScreen from './screens/ExamCellResultsScreen';
@@ -166,6 +167,11 @@ function AdminStack({ fullName }) {
         name="AdminAccountCreation"
         component={AdminAccountCreationScreen}
         options={{ title: 'Onboard User' }}
+      />
+      <Stack.Screen
+        name="AdminAudit"
+        component={AdminAuditScreen}
+        options={{ title: 'System Audit Trail' }}
       />
     </Stack.Navigator>
   );
