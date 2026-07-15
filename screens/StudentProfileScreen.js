@@ -60,21 +60,24 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
             .from('profiles')
             .select('full_name, org_user_id, phone')
             .eq('id', user.id)
-            .single()
+            .single(),
+          `student_profile_meta:${user.id}`
         ),
         safeQuery(
           supabase
             .from('student_sessions')
             .select('roll_no, departments(name), sessions(year, term)')
             .eq('student_id', user.id)
-            .maybeSingle()
+            .maybeSingle(),
+          `student_profile_session:${user.id}`
         ),
         safeQuery(
           supabase
             .from('students')
             .select('courses(name, degree)')
             .eq('id', user.id)
-            .maybeSingle()
+            .maybeSingle(),
+          `student_profile_course:${user.id}`
         ),
       ]);
 
@@ -272,7 +275,7 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
           <Text style={styles.tabIcon}>📊</Text>
           <Text style={styles.tabLabel}>Academics</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => Alert.alert('Notifications', 'No new announcements.')}>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>
           <Text style={styles.tabIcon}>🔔</Text>
           <Text style={styles.tabLabel}>Alerts</Text>
         </TouchableOpacity>

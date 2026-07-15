@@ -61,6 +61,18 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Input Validation & Sanitization
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(user_id)) {
+      return jsonResponse({ error: "Invalid user_id format (must be UUID)" }, 400);
+    }
+
+    const cleanRollNo = String(roll_no).trim().replace(/[<>'"&]/g, ""); // strip HTML chars
+    const rollNoRegex = /^[A-Z0-9-]{3,30}$/i; // Allow alphanumeric and dash
+    if (!rollNoRegex.test(cleanRollNo)) {
+      return jsonResponse({ error: "Invalid roll number format (alphanumeric and dashes only, 3-30 chars)" }, 400);
+    }
+
     // --- Confirm this user actually holds the student role ---
     const { data: targetRoles, error: targetRoleErr } = await adminClient
       .from("user_roles")
@@ -86,7 +98,7 @@ Deno.serve(async (req) => {
       student_id: user_id,
       session_id: admission_session_id,
       department_id,
-      roll_no,
+      roll_no: cleanRollNo,
       enrollment_status: "active",
     });
 

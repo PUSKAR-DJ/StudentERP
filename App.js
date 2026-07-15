@@ -11,12 +11,13 @@
 // button can escape it.
 
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, AppState } from 'react-native';
 import ActivityIndicator from './lib/SafeIndicator';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabaseClient';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Screens imports
 import LoginScreen from './screens/LoginScreen';
@@ -42,6 +43,8 @@ import AdminSessionScreen from './screens/AdminSessionScreen';
 import AdminAccountListScreen from './screens/AdminAccountListScreen';
 import AdminAccountCreationScreen from './screens/AdminAccountCreationScreen';
 import AdminAuditScreen from './screens/AdminAuditScreen';
+import AdminAnnouncementsScreen from './screens/AdminAnnouncementsScreen';
+import StudentAlertsScreen from './screens/StudentAlertsScreen';
 
 import ExamCellHomeScreen from './screens/ExamCellHomeScreen';
 import ExamCellResultsScreen from './screens/ExamCellResultsScreen';
@@ -91,6 +94,11 @@ function StudentStack({ userId, fullName }) {
         name="StudentProfile"
         component={StudentProfileScreen}
         options={{ title: 'My Profile' }}
+      />
+      <Stack.Screen
+        name="StudentAlerts"
+        component={StudentAlertsScreen}
+        options={{ title: 'Notifications' }}
       />
     </Stack.Navigator>
   );
@@ -172,6 +180,11 @@ function AdminStack({ fullName }) {
         name="AdminAudit"
         component={AdminAuditScreen}
         options={{ title: 'System Audit Trail' }}
+      />
+      <Stack.Screen
+        name="AdminAnnouncements"
+        component={AdminAnnouncementsScreen}
+        options={{ title: 'Manage Announcements' }}
       />
     </Stack.Navigator>
   );
@@ -256,7 +269,33 @@ function AppContent() {
   // both getSession() and onAuthStateChange fire near-simultaneously.
   const lastFetchedUserIdRef = React.useRef(null);
 
+  const appStateRef = React.useRef(AppState.currentState);
+  const lastActiveTimeRef = React.useRef(Date.now());
+
   useEffect(() => {
+    // 1. AppState listener for idle session timeout
+    const handleAppStateChange = (nextAppState) => {
+      if (
+        appStateRef.current.match(/inactive|background/) &&
+        nextAppState === 'active'
+      ) {
+        // App is resuming to the foreground - check inactive delta
+        const elapsedSeconds = (Date.now() - lastActiveTimeRef.current) / 1000;
+        const TIMEOUT_LIMIT_SECONDS = 900; // 15 minutes
+        if (elapsedSeconds > TIMEOUT_LIMIT_SECONDS) {
+          supabase.auth.signOut();
+        }
+      }
+
+      if (nextAppState === 'background' || nextAppState === 'active') {
+        lastActiveTimeRef.current = Date.now();
+      }
+      appStateRef.current = nextAppState;
+    };
+
+    const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+
+    // 2. Load auth session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session) {
@@ -280,7 +319,10 @@ function AppContent() {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      appStateSubscription.remove();
+      subscription.unsubscribe();
+    };
   }, []);
 
   function maybeLoadProfileAndRole(userId) {
@@ -410,10 +452,12 @@ const styles = StyleSheet.create({
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <AppContent />
-      </SafeAreaView>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+          <AppContent />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
