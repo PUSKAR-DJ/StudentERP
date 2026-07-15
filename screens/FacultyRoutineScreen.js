@@ -19,10 +19,12 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 const DAYS = [
   { value: 1, label: 'Mon' },
@@ -34,25 +36,19 @@ const DAYS = [
   { value: 7, label: 'Sun' },
 ];
 
-export default function FacultyRoutineScreen({ route, navigation, userId: propUserId, departmentId: propDeptId, sessionId: propSessId, onBack }) {
-  const userId = propUserId || route?.params?.userId;
-  const departmentId = propDeptId || route?.params?.departmentId;
-  const sessionId = propSessId || route?.params?.sessionId;
+export default function FacultyRoutineScreen({ route, navigation }) {
+  const userId = route?.params?.userId;
+  const departmentId = route?.params?.departmentId;
+  const sessionId = route?.params?.sessionId;
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
 
   const [selectedDay, setSelectedDay] = useState(todaySchemaWeekday());
-  const [periods, setPeriods] = useState([]); // all days' data, filtered client-side
-  const [subjects, setSubjects] = useState([]); // syllabus entries for subject picker
+  const [periods, setPeriods] = useState([]);
+  const [subjects, setSubjects] = useState([]);
 
   // Form state
   const [editingId, setEditingId] = useState(null);
@@ -68,9 +64,35 @@ export default function FacultyRoutineScreen({ route, navigation, userId: propUs
     return jsDay === 0 ? 7 : jsDay;
   }
 
+  // Hardware back exits this screen (no internal steps)
+  useEffect(() => {
+    const backAction = () => { navigation.goBack(); return true; };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
+
   useEffect(() => {
     loadData();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase.from('profiles').select('full_name').eq('id', user.id).single()
+          .then(({ data }) => { if (data) setUserName(data.full_name || ''); });
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
 
   async function loadData() {
     setLoading(true);
@@ -227,16 +249,13 @@ export default function FacultyRoutineScreen({ route, navigation, userId: propUs
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={styles.container}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={styles.backLink}>{'< Back'}</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.title}>Manage Routine</Text>
+    <>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.container}>
+          <Text style={styles.title}>Manage Routine</Text>
 
         {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
@@ -374,8 +393,16 @@ export default function FacultyRoutineScreen({ route, navigation, userId: propUs
             </View>
           )}
         />
-      </View>
-    </KeyboardAvoidingView>
+        </View>
+      </KeyboardAvoidingView>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+        roleLabel="Faculty Account"
+      />
+    </>
   );
 }
 
@@ -478,4 +505,14 @@ const styles = StyleSheet.create({
   deletePillText: { color: '#ff6b6b', fontSize: 12, fontWeight: '600' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

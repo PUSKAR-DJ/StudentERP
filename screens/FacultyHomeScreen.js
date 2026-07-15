@@ -10,10 +10,12 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 export default function FacultyHomeScreen({ route, navigation }) {
   const { userId, fullName } = route.params || {};
@@ -23,10 +25,37 @@ export default function FacultyHomeScreen({ route, navigation }) {
   const [employeeId, setEmployeeId] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [currentSessionId, setCurrentSessionId] = useState(null);
+  const [menuVisible, setMenuVisible] = useState(false);
 
   useEffect(() => {
     loadFacultyData();
-  }, []);
+
+    navigation.setOptions({
+      title: 'Home',
+      headerLeft: () => null,
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(fullName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+
+    // Android hardware back button handler: exits app on Home screen
+    const backAction = () => {
+      BackHandler.exitApp();
+      return true;
+    };
+
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      backAction
+    );
+
+    return () => backHandler.remove();
+  }, [navigation, fullName]);
 
   async function loadFacultyData() {
     setLoading(true);
@@ -102,6 +131,7 @@ export default function FacultyHomeScreen({ route, navigation }) {
       <FlatList
         data={departments}
         keyExtractor={(item) => String(item.department_id)}
+        contentContainerStyle={{ paddingBottom: 80 }}
         ListEmptyComponent={
           <Text style={styles.emptyText}>
             No department assignments yet. Contact your administrator.
@@ -147,9 +177,28 @@ export default function FacultyHomeScreen({ route, navigation }) {
         )}
       />
 
-      <TouchableOpacity style={styles.signOutButton} onPress={() => supabase.auth.signOut()}>
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </TouchableOpacity>
+      {/* Bottom Navigation Bar */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
+          <Text style={styles.tabIcon}>🏠</Text>
+          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('FacultyAlerts')}>
+          <Text style={styles.tabIcon}>🔔</Text>
+          <Text style={styles.tabLabel}>Alerts</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('FacultyProfile')}>
+          <Text style={styles.tabIcon}>👤</Text>
+          <Text style={styles.tabLabel}>Profile</Text>
+        </TouchableOpacity>
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={fullName}
+        roleLabel="Faculty Account"
+      />
     </View>
   );
 }
@@ -211,11 +260,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   retryText: { color: '#fff', fontWeight: '600' },
-  signOutButton: {
-    marginTop: 16,
-    alignSelf: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  signOutText: { color: '#888', fontSize: 13 },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  tabBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 64,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#2a2d35',
+  },
+  tabItem: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tabItemActive: {
+    borderTopWidth: 2,
+    borderTopColor: '#3b82f6',
+  },
+  tabIcon: { fontSize: 20, marginBottom: 2 },
+  tabLabel: { fontSize: 10, color: '#888' },
+  tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
 });

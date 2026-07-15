@@ -11,25 +11,29 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 import GlassMenu from '../components/GlassMenu';
 
-export default function StudentResultsScreen({ route, navigation, onBack }) {
+export default function StudentResultsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [menuVisible, setMenuVisible] = useState(false);
   const [userName, setUserName] = useState('');
 
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
+  // Hardware back on tab screens navigates to Home, not back in stack
+  useEffect(() => {
+    const backAction = () => {
+      navigation.navigate('StudentHome');
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
+
   const [resultsBySession, setResultsBySession] = useState({});
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);

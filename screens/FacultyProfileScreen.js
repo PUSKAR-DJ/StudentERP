@@ -13,23 +13,28 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
-export default function FacultyProfileScreen({ route, navigation, onBack }) {
+export default function FacultyProfileScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [menuVisible, setMenuVisible] = useState(false);
 
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
+  // Hardware back on tab screens navigates to Home, not back in stack
+  useEffect(() => {
+    const backAction = () => {
+      navigation.navigate('FacultyHome');
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
 
   const [profile, setProfile] = useState({
     fullName: '',
@@ -44,6 +49,20 @@ export default function FacultyProfileScreen({ route, navigation, onBack }) {
   useEffect(() => {
     loadProfileData();
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'My Profile',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(profile.fullName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, profile.fullName]);
 
   async function loadProfileData() {
     setLoading(true);
@@ -134,12 +153,6 @@ export default function FacultyProfileScreen({ route, navigation, onBack }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.container}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={styles.backLink}>{'< Back'}</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.title}>My Profile</Text>
-
         {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
         {/* Display Fields */}
@@ -162,12 +175,10 @@ export default function FacultyProfileScreen({ route, navigation, onBack }) {
           <View style={styles.infoGroup}>
             <Text style={styles.label}>Assigned Departments</Text>
             {profile.departments.length === 0 ? (
-              <Text style={styles.value}>None assigned</Text>
+              <Text style={styles.value}>None</Text>
             ) : (
-              profile.departments.map((dept, index) => (
-                <Text key={index} style={styles.value}>
-                  • {dept}
-                </Text>
+              profile.departments.map((d, i) => (
+                <Text key={String(i)} style={styles.value}>• {d}</Text>
               ))
             )}
           </View>
@@ -178,7 +189,7 @@ export default function FacultyProfileScreen({ route, navigation, onBack }) {
           </View>
         </View>
 
-        {/* Edit Field */}
+        {/* Edit Phone Form */}
         <View style={styles.formCard}>
           <Text style={styles.formTitle}>Update Contact Phone</Text>
           <TextInput
@@ -203,6 +214,29 @@ export default function FacultyProfileScreen({ route, navigation, onBack }) {
           </TouchableOpacity>
         </View>
       </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={profile.fullName}
+        roleLabel="Faculty Account"
+      />
+
+      {/* Bottom Navigation Bar */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('FacultyHome')}>
+          <Text style={styles.tabIcon}>🏠</Text>
+          <Text style={styles.tabLabel}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('FacultyAlerts')}>
+          <Text style={styles.tabIcon}>🔔</Text>
+          <Text style={styles.tabLabel}>Alerts</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
+          <Text style={styles.tabIcon}>👤</Text>
+          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Profile</Text>
+        </TouchableOpacity>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -210,8 +244,15 @@ export default function FacultyProfileScreen({ route, navigation, onBack }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 16 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   infoCard: {
     backgroundColor: '#1c1f26',
     borderRadius: 10,
@@ -249,4 +290,27 @@ const styles = StyleSheet.create({
   saveButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
   buttonDisabled: { opacity: 0.5 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  tabBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 64,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#2a2d35',
+  },
+  tabItem: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tabItemActive: {
+    borderTopWidth: 2,
+    borderTopColor: '#3b82f6',
+  },
+  tabIcon: { fontSize: 20, marginBottom: 2 },
+  tabLabel: { fontSize: 10, color: '#888' },
+  tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
 });

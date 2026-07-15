@@ -11,6 +11,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   RefreshControl,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
@@ -24,6 +25,16 @@ export default function StudentAlertsScreen({ navigation }) {
   const [announcements, setAnnouncements] = useState([]);
   const [menuVisible, setMenuVisible] = useState(false);
   const [userName, setUserName] = useState('');
+
+  // Hardware back on tab screens navigates to Home, not back in stack
+  useEffect(() => {
+    const backAction = () => {
+      navigation.navigate('StudentHome');
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
 
   useEffect(() => {
     loadAlerts();

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { supabase } from '../lib/supabaseClient';
 
-export default function GlassMenu({ visible, onClose, userName }) {
+export default function GlassMenu({ visible, onClose, userName, roleLabel = 'Student Account' }) {
   async function handleSignOut() {
     onClose();
     await supabase.auth.signOut();
@@ -32,7 +32,7 @@ export default function GlassMenu({ visible, onClose, userName }) {
           <TouchableWithoutFeedback>
             <View style={styles.glassCard}>
               <Text style={styles.greeting}>Hi, {userName || 'User'}</Text>
-              <Text style={styles.roleLabel}>Student Account</Text>
+              <Text style={styles.roleLabel}>{roleLabel}</Text>
 
               <View style={styles.divider} />
 

@@ -37,6 +37,7 @@ export default function StudentHomeScreen({ route, navigation }) {
 
     navigation.setOptions({
       title: 'Home',
+      headerLeft: () => null,
       headerRight: () => (
         <TouchableOpacity
           style={styles.avatarHeaderBtn}

@@ -36,6 +36,7 @@ import FacultyResultsScreen from './screens/FacultyResultsScreen';
 import FacultySyllabusScreen from './screens/FacultySyllabusScreen';
 import FacultyRoutineScreen from './screens/FacultyRoutineScreen';
 import FacultyProfileScreen from './screens/FacultyProfileScreen';
+import FacultyAlertsScreen from './screens/FacultyAlertsScreen';
 
 import AdminHomeScreen from './screens/AdminHomeScreen';
 import AdminDepartmentScreen from './screens/AdminDepartmentScreen';
@@ -142,6 +143,11 @@ function FacultyStack({ userId, fullName }) {
         name="FacultyProfile"
         component={FacultyProfileScreen}
         options={{ title: 'My Profile' }}
+      />
+      <Stack.Screen
+        name="FacultyAlerts"
+        component={FacultyAlertsScreen}
+        options={{ title: 'Notifications' }}
       />
     </Stack.Navigator>
   );

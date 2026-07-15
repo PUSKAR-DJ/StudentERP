@@ -15,17 +15,28 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 import GlassMenu from '../components/GlassMenu';
 
-export default function StudentProfileScreen({ route, navigation, onBack }) {
+export default function StudentProfileScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [menuVisible, setMenuVisible] = useState(false);
+
+  // Hardware back on tab screens navigates to Home, not back in stack
+  useEffect(() => {
+    const backAction = () => {
+      navigation.navigate('StudentHome');
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [navigation]);
 
   // Profile data state
   const [profile, setProfile] = useState({

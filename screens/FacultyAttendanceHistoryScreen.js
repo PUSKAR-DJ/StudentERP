@@ -10,38 +10,70 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
-export default function FacultyAttendanceHistoryScreen({ route, navigation, departmentId: propDeptId, sessionId: propSessId, onBack }) {
-  const departmentId = propDeptId || route?.params?.departmentId;
-  const sessionId = propSessId || route?.params?.sessionId;
+export default function FacultyAttendanceHistoryScreen({ route, navigation }) {
+  const departmentId = route?.params?.departmentId;
+  const sessionId = route?.params?.sessionId;
 
   const [step, setStep] = useState('periods'); // 'periods' | 'dates' | 'details'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
-
   const [periods, setPeriods] = useState([]);
   const [selectedPeriod, setSelectedPeriod] = useState(null);
-
   const [dates, setDates] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
-
   const [attendanceDetails, setAttendanceDetails] = useState([]);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
+
+  // Hardware back: step backward through internal steps, then navigate.goBack()
+  useEffect(() => {
+    const backAction = () => {
+      if (step === 'details') {
+        setStep('dates');
+        setSelectedDate(null);
+        return true;
+      }
+      if (step === 'dates') {
+        setStep('periods');
+        setSelectedPeriod(null);
+        return true;
+      }
+      navigation.goBack();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [step, navigation]);
 
   useEffect(() => {
     loadPeriods();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase.from('profiles').select('full_name').eq('id', user.id).single()
+          .then(({ data }) => { if (data) setUserName(data.full_name || ''); });
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
 
   async function loadPeriods() {
     setLoading(true);
@@ -62,7 +94,6 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
         return;
       }
 
-      // Fetch syllabus names to translate subject codes
       const subjectCodes = [...new Set(routineRows.map((r) => r.subject_code))];
       const syllabusRows = await safeQuery(
         supabase
@@ -95,7 +126,6 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
     setLoading(true);
     setErrorMsg(null);
     try {
-      // Find distinct dates marked for this routine
       const { data, error } = await supabase
         .from('attendance')
         .select('class_date')
@@ -104,7 +134,6 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
 
       if (error) throw error;
 
-      // Deduplicate dates in JS
       const uniqueDates = [...new Set((data || []).map((d) => d.class_date))];
       setDates(uniqueDates);
       setStep('dates');
@@ -120,7 +149,6 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
     setLoading(true);
     setErrorMsg(null);
     try {
-      // Fetch attendance rows for this date and routine
       const attendanceRows = await safeQuery(
         supabase
           .from('attendance')
@@ -134,13 +162,11 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
       let studentSessions = {};
 
       if (studentIds.length > 0) {
-        // Fetch profiles
         const profileRows = await safeQuery(
           supabase.from('profiles').select('id, full_name').in('id', studentIds)
         );
         studentProfiles = Object.fromEntries(profileRows.map((p) => [p.id, p.full_name]));
 
-        // Fetch roll numbers
         const sessionRows = await safeQuery(
           supabase
             .from('student_sessions')
@@ -158,31 +184,13 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
         roll_no: studentSessions[row.student_id] || 'N/A',
       }));
 
-      // Sort by roll number
       merged.sort((a, b) => a.roll_no.localeCompare(b.roll_no));
-
       setAttendanceDetails(merged);
       setStep('details');
     } catch (err) {
       setErrorMsg(err.message || 'Failed to load details.');
     } finally {
       setLoading(false);
-    }
-  }
-
-  function handleBack() {
-    if (step === 'details') {
-      setStep('dates');
-      setSelectedDate(null);
-    } else if (step === 'dates') {
-      setStep('periods');
-      setSelectedPeriod(null);
-    } else {
-      if (typeof onBack === 'function') {
-        onBack();
-      } else if (navigation && typeof navigation.goBack === 'function') {
-        navigation.goBack();
-      }
     }
   }
 
@@ -195,90 +203,97 @@ export default function FacultyAttendanceHistoryScreen({ route, navigation, depa
   }
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.title}>Attendance History</Text>
-      {selectedPeriod && (
-        <Text style={styles.subtitle}>
-          {selectedPeriod.subject_name} (P{selectedPeriod.period_number})
-        </Text>
-      )}
-
-      {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
-
-      {step === 'periods' && (
-        <FlatList
-          data={periods}
-          keyExtractor={(item) => String(item.id)}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>No routines/periods configured for this department.</Text>
-          }
-          renderItem={({ item }) => (
-            <TouchableOpacity style={styles.itemCard} onPress={() => openPeriod(item)}>
-              <Text style={styles.cardHeader}>{item.subject_name}</Text>
-              <Text style={styles.cardDetail}>
-                Period {item.period_number} · {item.start_time} - {item.end_time}
-              </Text>
-            </TouchableOpacity>
-          )}
-        />
-      )}
-
-      {step === 'dates' && (
-        <FlatList
-          data={dates}
-          keyExtractor={(item) => item}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>No attendance records found for this period.</Text>
-          }
-          renderItem={({ item }) => (
-            <TouchableOpacity style={styles.itemCard} onPress={() => openDateDetails(item)}>
-              <Text style={styles.dateText}>📅 {item}</Text>
-            </TouchableOpacity>
-          )}
-        />
-      )}
-
-      {step === 'details' && (
-        <View style={{ flex: 1 }}>
+    <>
+      <View style={styles.container}>
+        <Text style={styles.title}>Attendance History</Text>
+        {selectedPeriod && (
+          <Text style={styles.subtitle}>
+            {selectedPeriod.subject_name} (P{selectedPeriod.period_number})
+          </Text>
+        )}
+        {selectedDate && step === 'details' && (
           <Text style={styles.dateHeader}>Records for {selectedDate}</Text>
+        )}
+
+        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+
+        {step === 'periods' && (
           <FlatList
-            data={attendanceDetails}
-            keyExtractor={(item) => item.student_id}
+            data={periods}
+            keyExtractor={(item) => String(item.id)}
+            ListEmptyComponent={
+              <Text style={styles.emptyText}>No routines/periods configured for this department.</Text>
+            }
             renderItem={({ item }) => (
-              <View style={styles.studentRow}>
-                <View>
-                  <Text style={styles.studentName}>{item.full_name}</Text>
-                  <Text style={styles.studentRoll}>{item.roll_no}</Text>
-                </View>
-                <View
-                  style={[
-                    styles.statusPill,
-                    item.status === 'present' ? styles.presentPill : styles.absentPill,
-                  ]}
-                >
-                  <Text style={styles.statusText}>
-                    {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                  </Text>
-                </View>
-              </View>
+              <TouchableOpacity style={styles.itemCard} onPress={() => openPeriod(item)}>
+                <Text style={styles.cardHeader}>{item.subject_name}</Text>
+                <Text style={styles.cardDetail}>
+                  Period {item.period_number} · {item.start_time} - {item.end_time}
+                </Text>
+              </TouchableOpacity>
             )}
           />
-        </View>
-      )}
-    </View>
+        )}
+
+        {step === 'dates' && (
+          <FlatList
+            data={dates}
+            keyExtractor={(item) => item}
+            ListEmptyComponent={
+              <Text style={styles.emptyText}>No attendance records found for this period.</Text>
+            }
+            renderItem={({ item }) => (
+              <TouchableOpacity style={styles.itemCard} onPress={() => openDateDetails(item)}>
+                <Text style={styles.dateText}>📅 {item}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        )}
+
+        {step === 'details' && (
+          <View style={{ flex: 1 }}>
+            <FlatList
+              data={attendanceDetails}
+              keyExtractor={(item) => item.student_id}
+              renderItem={({ item }) => (
+                <View style={styles.studentRow}>
+                  <View>
+                    <Text style={styles.studentName}>{item.full_name}</Text>
+                    <Text style={styles.studentRoll}>{item.roll_no}</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statusPill,
+                      item.status === 'present' ? styles.presentPill : styles.absentPill,
+                    ]}
+                  >
+                    <Text style={styles.statusText}>
+                      {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+                    </Text>
+                  </View>
+                </View>
+              )}
+            />
+          </View>
+        )}
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+        roleLabel="Faculty Account"
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 2 },
   subtitle: { color: '#888', fontSize: 13, marginBottom: 16 },
+  dateHeader: { color: '#3b82f6', fontSize: 15, fontWeight: '600', marginBottom: 12 },
   itemCard: {
     backgroundColor: '#1c1f26',
     borderRadius: 10,
@@ -288,7 +303,6 @@ const styles = StyleSheet.create({
   cardHeader: { color: '#fff', fontSize: 15, fontWeight: '600' },
   cardDetail: { color: '#888', fontSize: 12, marginTop: 4 },
   dateText: { color: '#ddd', fontSize: 14, fontWeight: '500' },
-  dateHeader: { color: '#3b82f6', fontSize: 15, fontWeight: '600', marginBottom: 12 },
   studentRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -306,4 +320,14 @@ const styles = StyleSheet.create({
   statusText: { color: '#fff', fontWeight: '600', fontSize: 11 },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 40 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

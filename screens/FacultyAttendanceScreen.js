@@ -17,10 +17,12 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 // JS Date.getDay(): 0=Sun..6=Sat. Schema uses 1=Mon..7=Sun (per the
 // dummy routine data). Convert so "today" lines up with the right rows.
@@ -29,31 +31,59 @@ function todaySchemaWeekday() {
   return jsDay === 0 ? 7 : jsDay;
 }
 
-export default function FacultyAttendanceScreen({ route, navigation, userId: propUserId, departmentId: propDeptId, sessionId: propSessId, onBack }) {
-  const userId = propUserId || route?.params?.userId;
-  const departmentId = propDeptId || route?.params?.departmentId;
-  const sessionId = propSessId || route?.params?.sessionId;
+export default function FacultyAttendanceScreen({ route, navigation }) {
+  const userId = route?.params?.userId;
+  const departmentId = route?.params?.departmentId;
+  const sessionId = route?.params?.sessionId;
 
   const [step, setStep] = useState('periods'); // 'periods' | 'mark'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
   const [periods, setPeriods] = useState([]);
   const [selectedRoutine, setSelectedRoutine] = useState(null);
   const [students, setStudents] = useState([]);
-  const [statusByStudent, setStatusByStudent] = useState({}); // { studentId: 'present' | 'absent' }
+  const [statusByStudent, setStatusByStudent] = useState({});
   const [saving, setSaving] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
+
+  // Hardware back: step backward through internal steps, then navigate.goBack()
+  useEffect(() => {
+    const backAction = () => {
+      if (step === 'mark') {
+        setStep('periods');
+        setSelectedRoutine(null);
+        return true;
+      }
+      navigation.goBack();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => sub.remove();
+  }, [step, navigation]);
 
   useEffect(() => {
     loadTodaysPeriods();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase.from('profiles').select('full_name').eq('id', user.id).single()
+          .then(({ data }) => { if (data) setUserName(data.full_name || ''); });
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
 
   async function loadTodaysPeriods() {
     setLoading(true);
@@ -61,8 +91,6 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
     try {
       const weekday = todaySchemaWeekday();
 
-      // routines RLS (routines_select_scoped) allows this since the
-      // caller is faculty assigned to this department.
       const rows = await safeQuery(
         supabase
           .from('routines')
@@ -79,8 +107,6 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
         return;
       }
 
-      // Join to syllabus for human-readable subject_name — routines
-      // only stores subject_code, per how the schema is designed.
       const subjectCodes = [...new Set(rows.map((r) => r.subject_code))];
       const syllabusRows = await safeQuery(
         supabase
@@ -101,7 +127,7 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
         }))
       );
     } catch (err) {
-      setErrorMsg(err.message || 'Failed to load today\'s classes.');
+      setErrorMsg(err.message || "Failed to load today's classes.");
     } finally {
       setLoading(false);
     }
@@ -112,13 +138,6 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
     setLoading(true);
     setErrorMsg(null);
     try {
-      // student_sessions RLS (ss_select_faculty_scoped) allows this
-      // since the caller is faculty assigned to this department.
-      //
-      // NOTE: student_sessions.student_id -> students.id -> profiles.id
-      // is a two-hop chain, not a direct foreign key from student_sessions
-      // to profiles — PostgREST can't auto-embed across that in one call.
-      // Fetching profiles separately and merging in JS instead.
       const studentSessionRows = await safeQuery(
         supabase
           .from('student_sessions')
@@ -143,9 +162,6 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
         full_name: namesById[r.student_id] || 'Unknown',
       }));
 
-      // Pre-fill with any attendance already marked today for this
-      // specific routine, so re-opening the same class doesn't reset
-      // choices already made.
       const today = new Date().toISOString().slice(0, 10);
       const existing = await safeQuery(
         supabase
@@ -193,8 +209,6 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
         marked_by: userId,
       }));
 
-      // Upsert on the unique (student_id, routine_id, class_date) —
-      // re-marking the same class today overwrites, doesn't duplicate.
       await safeQuery(
         supabase
           .from('attendance')
@@ -221,86 +235,96 @@ export default function FacultyAttendanceScreen({ route, navigation, userId: pro
 
   if (step === 'mark') {
     return (
-      <View style={styles.container}>
-        <TouchableOpacity onPress={() => setStep('periods')}>
-          <Text style={styles.backLink}>{'< Back to classes'}</Text>
-        </TouchableOpacity>
+      <>
+        <View style={styles.container}>
+          <Text style={styles.title}>{selectedRoutine.subject_name}</Text>
+          <Text style={styles.subtitle}>
+            Period {selectedRoutine.period_number} · {selectedRoutine.start_time}–{selectedRoutine.end_time}
+          </Text>
 
-        <Text style={styles.title}>{selectedRoutine.subject_name}</Text>
-        <Text style={styles.subtitle}>
-          Period {selectedRoutine.period_number} · {selectedRoutine.start_time}–{selectedRoutine.end_time}
-        </Text>
+          {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+          <FlatList
+            data={students}
+            keyExtractor={(item) => item.student_id}
+            ListEmptyComponent={
+              <Text style={styles.emptyText}>No students found for this department/session.</Text>
+            }
+            renderItem={({ item }) => {
+              const status = statusByStudent[item.student_id];
+              const isPresent = status === 'present';
+              return (
+                <TouchableOpacity
+                  style={styles.studentRow}
+                  onPress={() => toggleStatus(item.student_id)}
+                >
+                  <View>
+                    <Text style={styles.studentName}>{item.full_name}</Text>
+                    <Text style={styles.studentRoll}>{item.roll_no}</Text>
+                  </View>
+                  <View style={[styles.statusPill, isPresent ? styles.presentPill : styles.absentPill]}>
+                    <Text style={styles.statusText}>{isPresent ? 'Present' : 'Absent'}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            }}
+          />
 
-        <FlatList
-          data={students}
-          keyExtractor={(item) => item.student_id}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>No students found for this department/session.</Text>
-          }
-          renderItem={({ item }) => {
-            const status = statusByStudent[item.student_id];
-            const isPresent = status === 'present';
-            return (
-              <TouchableOpacity
-                style={styles.studentRow}
-                onPress={() => toggleStatus(item.student_id)}
-              >
-                <View>
-                  <Text style={styles.studentName}>{item.full_name}</Text>
-                  <Text style={styles.studentRoll}>{item.roll_no}</Text>
-                </View>
-                <View style={[styles.statusPill, isPresent ? styles.presentPill : styles.absentPill]}>
-                  <Text style={styles.statusText}>{isPresent ? 'Present' : 'Absent'}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          }}
+          <TouchableOpacity
+            style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+            onPress={saveAttendance}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.saveButtonText}>Save Attendance</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <GlassMenu
+          visible={menuVisible}
+          onClose={() => setMenuVisible(false)}
+          userName={userName}
+          roleLabel="Faculty Account"
         />
-
-        <TouchableOpacity
-          style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-          onPress={saveAttendance}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.saveButtonText}>Save Attendance</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      </>
     );
   }
 
   // step === 'periods'
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
+    <>
+      <View style={styles.container}>
+        <Text style={styles.title}>Today's Classes</Text>
 
-      <Text style={styles.title}>Today's Classes</Text>
+        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-      {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+        <FlatList
+          data={periods}
+          keyExtractor={(item) => String(item.id)}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No classes scheduled today for this department.</Text>
+          }
+          renderItem={({ item }) => (
+            <TouchableOpacity style={styles.periodRow} onPress={() => openPeriod(item)}>
+              <Text style={styles.periodSubject}>{item.subject_name}</Text>
+              <Text style={styles.periodTime}>
+                P{item.period_number} · {item.start_time}–{item.end_time}
+              </Text>
+            </TouchableOpacity>
+          )}
+        />
+      </View>
 
-      <FlatList
-        data={periods}
-        keyExtractor={(item) => String(item.id)}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No classes scheduled today for this department.</Text>
-        }
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.periodRow} onPress={() => openPeriod(item)}>
-            <Text style={styles.periodSubject}>{item.subject_name}</Text>
-            <Text style={styles.periodTime}>
-              P{item.period_number} · {item.start_time}–{item.end_time}
-            </Text>
-          </TouchableOpacity>
-        )}
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+        roleLabel="Faculty Account"
       />
-    </View>
+    </>
   );
 }
 
@@ -313,7 +337,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0f1115',
     padding: 24,
   },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 16 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 4 },
   subtitle: { fontSize: 13, color: '#888', marginBottom: 16 },
   periodRow: {
@@ -350,4 +373,14 @@ const styles = StyleSheet.create({
   },
   saveButtonDisabled: { opacity: 0.6 },
   saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });
