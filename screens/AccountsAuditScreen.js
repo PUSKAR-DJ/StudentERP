@@ -5,29 +5,15 @@
 // and displaying modification reasons.
 
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AccountsAuditScreen({ route, navigation, onBack }) {
+export default function AccountsAuditScreen() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
 
   useEffect(() => {
     loadAuditLogs();
@@ -111,10 +97,6 @@ export default function AccountsAuditScreen({ route, navigation, onBack }) {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
-
       <Text style={styles.title}>Fee Audit Trail</Text>
       <Text style={styles.subtitle}>Changelog of billing and collections</Text>
 
@@ -160,7 +142,6 @@ export default function AccountsAuditScreen({ route, navigation, onBack }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 2 },
   subtitle: { color: '#888', fontSize: 13, marginBottom: 16 },
   logCard: {

@@ -14,20 +14,12 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AccountsReceiptScreen({ route, navigation, feeId: propFeeId, onBack }) {
+export default function AccountsReceiptScreen({ route, feeId: propFeeId }) {
   const feeId = propFeeId || route?.params?.feeId;
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [receiptData, setReceiptData] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
 
   useEffect(() => {
     loadReceiptDetails();
@@ -104,19 +96,12 @@ export default function AccountsReceiptScreen({ route, navigation, feeId: propFe
     return (
       <View style={styles.center}>
         <Text style={styles.error}>{errorMsg}</Text>
-        <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-          <Text style={styles.backText}>Go Back</Text>
-        </TouchableOpacity>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
-
       <Text style={styles.title}>Payment Receipt</Text>
 
       {/* Invoice Card Container */}
@@ -205,7 +190,6 @@ export default function AccountsReceiptScreen({ route, navigation, feeId: propFe
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 16 },
   receiptContainer: {
     backgroundColor: '#fff',
@@ -286,6 +270,4 @@ const styles = StyleSheet.create({
   },
   shareText: { color: '#fff', fontSize: 15, fontWeight: '600' },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
-  backButton: { backgroundColor: '#3b3f4a', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 20 },
-  backText: { color: '#fff' },
 });

@@ -6,17 +6,37 @@
 // - Fee Audit Logs
 // - Receipt Generation
 
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { supabase } from '../lib/supabaseClient';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
+import GlassMenu from '../components/GlassMenu';
 
 export default function AccountsHomeScreen({ route, navigation }) {
   const { userId, fullName } = route.params || {};
+  const [menuVisible, setMenuVisible] = useState(false);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'Accounts Dashboard',
+      headerLeft: () => null,
+      headerRight: () => (
+        <TouchableOpacity style={styles.avatarHeaderBtn} onPress={() => setMenuVisible(true)}>
+          <Text style={styles.avatarMiniText}>{(fullName || 'A').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      BackHandler.exitApp();
+      return true;
+    });
+    return () => backHandler.remove();
+  }, [navigation, fullName]);
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.greeting}>Hi, {fullName}</Text>
-      <Text style={styles.roleSub}>Finance & Accounts Officer</Text>
+    <>
+      <View style={styles.container}>
+        <Text style={styles.greeting}>Hi, {fullName}</Text>
+        <Text style={styles.roleSub}>Finance & Accounts Officer</Text>
 
       <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('AccountsFees', { userId })}>
         <Text style={styles.actionEmoji}>💵</Text>
@@ -42,10 +62,15 @@ export default function AccountsHomeScreen({ route, navigation }) {
         </View>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.signOutButton} onPress={() => supabase.auth.signOut()}>
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </TouchableOpacity>
-    </View>
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={fullName}
+        roleLabel="Accounts Officer"
+      />
+    </>
   );
 }
 
@@ -66,11 +91,14 @@ const styles = StyleSheet.create({
   actionEmoji: { fontSize: 24 },
   actionButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   actionHint: { color: '#888', fontSize: 12, marginTop: 2 },
-  signOutButton: {
-    marginTop: 'auto',
-    alignSelf: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
   },
-  signOutText: { color: '#888', fontSize: 13 },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

@@ -26,16 +26,8 @@ import { safeQuery } from '../lib/db';
 
 const STATUS_OPTIONS = ['due', 'partial', 'paid', 'overdue'];
 
-export default function AccountsFeesScreen({ route, navigation, userId: propUserId, onViewReceipt: propOnViewReceipt, onBack: propOnBack }) {
+export default function AccountsFeesScreen({ route, navigation, userId: propUserId, onViewReceipt: propOnViewReceipt }) {
   const userId = propUserId || route?.params?.userId;
-
-  function handleBack() {
-    if (typeof propOnBack === 'function') {
-      propOnBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
 
   function handleViewReceipt(feeId) {
     if (typeof propOnViewReceipt === 'function') {
@@ -344,8 +336,8 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.container}>
-          <TouchableOpacity onPress={() => setStep('scope')}>
-            <Text style={styles.backLink}>{'< Back'}</Text>
+          <TouchableOpacity style={styles.changeScopeButton} onPress={() => setStep('scope')}>
+            <Text style={styles.changeScopeText}>Change department or session</Text>
           </TouchableOpacity>
 
           <Text style={styles.title}>Manage Fees</Text>
@@ -497,9 +489,6 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
   // step === 'scope'
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
       <Text style={styles.title}>Fee Entry</Text>
       {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
@@ -545,7 +534,8 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
+  changeScopeButton: { alignSelf: 'flex-start', paddingVertical: 4, marginBottom: 12 },
+  changeScopeText: { color: '#3b82f6', fontSize: 14, fontWeight: '600' },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 14 },
   searchInput: {
     backgroundColor: '#1c1f26',

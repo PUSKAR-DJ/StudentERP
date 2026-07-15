@@ -16,17 +16,9 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AccountsReportsScreen({ route, navigation, onBack }) {
+export default function AccountsReportsScreen() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
 
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
@@ -146,10 +138,6 @@ export default function AccountsReportsScreen({ route, navigation, onBack }) {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
-
       <Text style={styles.title}>Financial Reports</Text>
 
       {/* Session Pill Selector */}
@@ -245,7 +233,6 @@ export default function AccountsReportsScreen({ route, navigation, onBack }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 14 },
   label: { color: '#888', fontSize: 12, marginBottom: 6 },
   sessionRow: { flexDirection: 'row', gap: 6 },
