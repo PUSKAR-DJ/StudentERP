@@ -172,6 +172,7 @@ export default function StudentAttendanceScreen({ route, navigation, onBack }) {
       <FlatList
         data={entries}
         keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={{ paddingBottom: 40 }}
         ListEmptyComponent={
           <Text style={styles.emptyText}>No attendance records yet.</Text>
         }

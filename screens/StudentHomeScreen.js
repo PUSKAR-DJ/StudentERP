@@ -15,22 +15,51 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  ScrollView,
+  BackHandler,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 export default function StudentHomeScreen({ route, navigation }) {
   const { userId, fullName } = route.params || {};
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [menuVisible, setMenuVisible] = useState(false);
   const [sessionInfo, setSessionInfo] = useState(null); // { department, roll_no, year, term }
   const [syllabus, setSyllabus] = useState([]);
 
   useEffect(() => {
     loadStudentData();
-  }, []);
+
+    navigation.setOptions({
+      title: 'Home',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(fullName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+
+    // Android hardware back button handler: exits app on Home screen
+    const backAction = () => {
+      BackHandler.exitApp();
+      return true;
+    };
+
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      backAction
+    );
+
+    return () => backHandler.remove();
+  }, [navigation, fullName]);
 
   async function loadStudentData() {
     setLoading(true);
@@ -69,7 +98,7 @@ export default function StudentHomeScreen({ route, navigation }) {
 
       setSyllabus(syllabusRows || []);
     } catch (err) {
-      setErrorMsg(err.message || 'Failed to load your data.');
+      setErrorMsg(err.message || 'Failed to retrieve academic status.');
     } finally {
       setLoading(false);
     }
@@ -99,71 +128,92 @@ export default function StudentHomeScreen({ route, navigation }) {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.greeting}>Hi, {fullName}</Text>
+    <View style={{ flex: 1, backgroundColor: '#0f1115' }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 100 }}>
+        <Text style={styles.greeting}>Hi, {fullName}</Text>
 
-      {/* Info Card */}
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>Department</Text>
-        <Text style={styles.cardValue}>{sessionInfo.departmentName}</Text>
+        {/* Info Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>Department</Text>
+          <Text style={styles.cardValue}>{sessionInfo.departmentName}</Text>
 
-        <View style={styles.metaRow}>
-          <View>
-            <Text style={styles.cardLabel}>Roll No</Text>
-            <Text style={styles.cardValue}>{sessionInfo.rollNo}</Text>
-          </View>
-          <View>
-            <Text style={styles.cardLabel}>Session</Text>
-            <Text style={styles.cardValue}>
-              {sessionInfo.term} {sessionInfo.year}
-            </Text>
+          <View style={styles.metaRow}>
+            <View>
+              <Text style={styles.cardLabel}>Roll No</Text>
+              <Text style={styles.cardValue}>{sessionInfo.rollNo}</Text>
+            </View>
+            <View>
+              <Text style={styles.cardLabel}>Session</Text>
+              <Text style={styles.cardValue}>
+                {sessionInfo.term} {sessionInfo.year}
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      {/* Dashboard Actions */}
-      <Text style={styles.sectionTitle}>Dashboard</Text>
-      <View style={styles.grid}>
-        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentAttendance')}>
-          <Text style={styles.gridEmoji}>📊</Text>
-          <Text style={styles.gridBtnText}>Attendance</Text>
-        </TouchableOpacity>
+        {/* Dashboard Actions */}
+        <Text style={styles.sectionTitle}>Dashboard</Text>
+        <View style={styles.grid}>
+          <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentAttendance')}>
+            <Text style={styles.gridEmoji}>📊</Text>
+            <Text style={styles.gridBtnText}>Attendance</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.gridEmoji}>📝</Text>
-          <Text style={styles.gridBtnText}>Results</Text>
-        </TouchableOpacity>
+          <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentResults')}>
+            <Text style={styles.gridEmoji}>📝</Text>
+            <Text style={styles.gridBtnText}>Results</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentFees')}>
-          <Text style={styles.gridEmoji}>💵</Text>
-          <Text style={styles.gridBtnText}>Fees Status</Text>
-        </TouchableOpacity>
+          <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentFees')}>
+            <Text style={styles.gridEmoji}>💵</Text>
+            <Text style={styles.gridBtnText}>Fees Status</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentProfile')}>
-          <Text style={styles.gridEmoji}>👤</Text>
-          <Text style={styles.gridBtnText}>My Profile</Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity style={styles.gridBtn} onPress={() => navigation.navigate('StudentProfile')}>
+            <Text style={styles.gridEmoji}>👤</Text>
+            <Text style={styles.gridBtnText}>My Profile</Text>
+          </TouchableOpacity>
+        </View>
 
-      {/* Syllabus FlatList */}
-      <Text style={styles.sectionTitle}>Current Syllabus</Text>
-      <FlatList
-        data={syllabus}
-        keyExtractor={(item) => item.subject_code}
-        ListEmptyComponent={
+        {/* Syllabus FlatList */}
+        <Text style={styles.sectionTitle}>Current Syllabus</Text>
+        {syllabus.length === 0 ? (
           <Text style={styles.emptyText}>No syllabus published yet for this session.</Text>
-        }
-        renderItem={({ item }) => (
-          <View style={styles.subjectRow}>
-            <Text style={styles.subjectCode}>{item.subject_code}</Text>
-            <Text style={styles.subjectName}>{item.subject_name}</Text>
-          </View>
+        ) : (
+          syllabus.map((item) => (
+            <View key={item.subject_code} style={styles.subjectRow}>
+              <Text style={styles.subjectCode}>{item.subject_code}</Text>
+              <Text style={styles.subjectName}>{item.subject_name}</Text>
+            </View>
+          ))
         )}
-      />
+      </ScrollView>
 
-      <TouchableOpacity style={styles.signOutButton} onPress={() => supabase.auth.signOut()}>
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </TouchableOpacity>
+      {/* 5. Bottom Tab Navigation Bar */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
+          <Text style={styles.tabIcon}>🏠</Text>
+          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentProfile')}>
+          <Text style={styles.tabIcon}>👤</Text>
+          <Text style={styles.tabLabel}>Profile</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
+          <Text style={styles.tabIcon}>📊</Text>
+          <Text style={styles.tabLabel}>Academics</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>
+          <Text style={styles.tabIcon}>🔔</Text>
+          <Text style={styles.tabLabel}>Alerts</Text>
+        </TouchableOpacity>
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={fullName}
+      />
     </View>
   );
 }
@@ -226,11 +276,56 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   retryText: { color: '#fff', fontWeight: '600' },
-  signOutButton: {
-    marginTop: 16,
-    alignSelf: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+  topBar: {
+    height: 60,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2d35',
   },
-  signOutText: { color: '#888', fontSize: 13 },
+  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  avatarMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollContainer: { flex: 1, padding: 16 },
+  tabBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 64,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#2a2d35',
+  },
+  tabItem: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tabItemActive: {
+    borderTopWidth: 2,
+    borderTopColor: '#3b82f6',
+  },
+  tabIcon: { fontSize: 20, marginBottom: 2 },
+  tabLabel: { fontSize: 10, color: '#888' },
+  tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
 });

@@ -15,20 +15,44 @@ import {
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 export default function StudentAlertsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
 
   useEffect(() => {
     loadAlerts();
   }, []);
 
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'Notifications',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
+
   async function loadAlerts() {
     setErrorMsg(null);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const prof = await safeQuery(
+          supabase.from('profiles').select('full_name').eq('id', user.id).single()
+        );
+        if (prof) setUserName(prof.full_name || '');
+      }
       const data = await safeQuery(
         supabase
           .from('announcements')
@@ -59,42 +83,44 @@ export default function StudentAlertsScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Notifications Center</Text>
-      {errorMsg && <Text style={styles.error}>{errorMsg}</Text>}
+    <View style={{ flex: 1, backgroundColor: '#0f1115' }}>
+      <View style={styles.mainBody}>
+        <Text style={styles.header}>Notifications Center</Text>
+        {errorMsg && <Text style={styles.error}>{errorMsg}</Text>}
 
-      <FlatList
-        data={announcements}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{ paddingBottom: 30 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#3b82f6" />
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyEmoji}>🔔</Text>
-            <Text style={styles.emptyText}>You are all caught up!</Text>
-            <Text style={styles.emptySub}>Announcements will appear here when published.</Text>
-          </View>
-        }
-        renderItem={({ item }) => {
-          const dateStr = new Date(item.created_at).toLocaleDateString('en-IN', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          });
-
-          return (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>{item.title}</Text>
-                <Text style={styles.cardDate}>{dateStr}</Text>
-              </View>
-              <Text style={styles.cardContent}>{item.content}</Text>
+        <FlatList
+          data={announcements}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={{ paddingBottom: 100 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#3b82f6" />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyEmoji}>🔔</Text>
+              <Text style={styles.emptyText}>You are all caught up!</Text>
+              <Text style={styles.emptySub}>Announcements will appear here when published.</Text>
             </View>
-          );
-        }}
-      />
+          }
+          renderItem={({ item }) => {
+            const dateStr = new Date(item.created_at).toLocaleDateString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            });
+
+            return (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle}>{item.title}</Text>
+                  <Text style={styles.cardDate}>{dateStr}</Text>
+                </View>
+                <Text style={styles.cardContent}>{item.content}</Text>
+              </View>
+            );
+          }}
+        />
+      </View>
 
       {/* Bottom Navigation Bar */}
       <View style={styles.tabBar}>
@@ -115,6 +141,12 @@ export default function StudentAlertsScreen({ navigation }) {
           <Text style={[styles.tabLabel, styles.tabLabelActive]}>Alerts</Text>
         </TouchableOpacity>
       </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+      />
     </View>
   );
 }
@@ -145,17 +177,51 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 60,
+    height: 64,
     backgroundColor: '#1c1f26',
     flexDirection: 'row',
     borderTopWidth: 1,
     borderTopColor: '#2a2d35',
-    justifyContent: 'space-around',
+  },
+  tabItem: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  tabItem: { alignItems: 'center', justifyContent: 'center' },
-  tabItemActive: { opacity: 1 },
-  tabIcon: { fontSize: 20 },
-  tabLabel: { fontSize: 11, color: '#888', marginTop: 2 },
-  tabLabelActive: { color: '#3b82f6', fontWeight: '600' },
+  tabItemActive: {
+    borderTopWidth: 2,
+    borderTopColor: '#3b82f6',
+  },
+  tabIcon: { fontSize: 20, marginBottom: 2 },
+  tabLabel: { fontSize: 10, color: '#888' },
+  tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
+  topBar: {
+    height: 60,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2d35',
+  },
+  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  avatarMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mainBody: { flex: 1, padding: 16 },
 });

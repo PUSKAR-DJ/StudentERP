@@ -153,6 +153,7 @@ export default function StudentFeesScreen({ route, navigation, onBack }) {
           <FlatList
             data={feeRecords}
             keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={{ paddingBottom: 40 }}
             renderItem={({ item }) => (
               <View style={styles.feeCard}>
                 <View style={styles.feeCardHeader}>

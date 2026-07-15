@@ -10,14 +10,18 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  ScrollView,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 export default function StudentResultsScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [userName, setUserName] = useState('');
 
   function handleBack() {
     if (typeof onBack === 'function') {
@@ -34,10 +38,32 @@ export default function StudentResultsScreen({ route, navigation, onBack }) {
     loadResults();
   }, []);
 
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'Exam Results',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(userName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, userName]);
+
   async function loadResults() {
     setLoading(true);
     setErrorMsg(null);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const prof = await safeQuery(
+          supabase.from('profiles').select('full_name').eq('id', user.id).single()
+        );
+        if (prof) setUserName(prof.full_name || '');
+      }
+
       // 1. Fetch all published results for current student, joined with session info
       const resultRows = await safeQuery(
         supabase
@@ -75,27 +101,30 @@ export default function StudentResultsScreen({ route, navigation, onBack }) {
 
       resultRows.forEach((r) => {
         const sId = r.session_id;
-        const sInfo = r.sessions;
-        const label = `${sInfo.term} ${sInfo.year}`;
-
-        if (!sessionTracker.has(sId)) {
-          sessionTracker.add(sId);
-          uniqueSessions.push({ id: sId, label, year: sInfo.year, term: sInfo.term });
-        }
+        const subject_name = subjectNameMap[`${sId}|${r.subject_code}`] || r.subject_code;
 
         if (!grouped[sId]) {
           grouped[sId] = [];
         }
-
         grouped[sId].push({
           subject_code: r.subject_code,
-          subject_name: subjectNameMap[`${sId}|${r.subject_code}`] || r.subject_code,
+          subject_name,
           marks: r.marks,
           grade: r.grade || 'N/A',
         });
+
+        if (!sessionTracker.has(sId)) {
+          sessionTracker.add(sId);
+          uniqueSessions.push({
+            id: sId,
+            year: r.sessions?.year,
+            term: r.sessions?.term,
+            label: `${r.sessions?.term} ${r.sessions?.year}`,
+          });
+        }
       });
 
-      // Sort sessions descending (latest first)
+      // Sort sessions descending (latest year and term first)
       uniqueSessions.sort((a, b) => {
         if (a.year !== b.year) return b.year - a.year;
         // Autumn > Spring > Summer order
@@ -126,55 +155,79 @@ export default function StudentResultsScreen({ route, navigation, onBack }) {
   const activeResults = selectedSessionId ? resultsBySession[selectedSessionId] || [] : [];
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
+    <View style={{ flex: 1, backgroundColor: '#0f1115' }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 100 }}>
+        <Text style={styles.title}>My Exam Results</Text>
 
-      <Text style={styles.title}>My Exam Results</Text>
+        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
-      {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+        {sessions.length === 0 ? (
+          <Text style={styles.emptyText}>No results published yet.</Text>
+        ) : (
+          <>
+            {/* Session Selector */}
+            <View style={styles.pillRow}>
+              {sessions.map((s) => (
+                <TouchableOpacity
+                  key={s.id}
+                  style={[styles.pill, selectedSessionId === s.id && styles.pillActive]}
+                  onPress={() => setSelectedSessionId(s.id)}
+                >
+                  <Text style={[styles.pillText, selectedSessionId === s.id && styles.pillTextActive]}>
+                    {s.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-      {sessions.length === 0 ? (
-        <Text style={styles.emptyText}>No results published yet.</Text>
-      ) : (
-        <>
-          {/* Session Selector */}
-          <View style={styles.pillRow}>
-            {sessions.map((s) => (
-              <TouchableOpacity
-                key={s.id}
-                style={[styles.pill, selectedSessionId === s.id && styles.pillActive]}
-                onPress={() => setSelectedSessionId(s.id)}
-              >
-                <Text style={[styles.pillText, selectedSessionId === s.id && styles.pillTextActive]}>
-                  {s.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Results List */}
-          <FlatList
-            data={activeResults}
-            keyExtractor={(item) => item.subject_code}
-            renderItem={({ item }) => (
-              <View style={styles.resultCard}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.subjectCode}>{item.subject_code}</Text>
-                  <Text style={styles.subjectName}>{item.subject_name}</Text>
-                </View>
-                <View style={styles.scoreContainer}>
-                  <Text style={styles.marksText}>{item.marks} / 100</Text>
-                  <View style={styles.gradeBadge}>
-                    <Text style={styles.gradeText}>{item.grade}</Text>
+            {/* Results List */}
+            {activeResults.length === 0 ? (
+              <Text style={styles.emptyText}>No results for this session.</Text>
+            ) : (
+              activeResults.map((item) => (
+                <View key={item.subject_code} style={styles.resultCard}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.subjectCode}>{item.subject_code}</Text>
+                    <Text style={styles.subjectName}>{item.subject_name}</Text>
+                  </View>
+                  <View style={styles.scoreContainer}>
+                    <Text style={styles.marksText}>{item.marks} / 100</Text>
+                    <View style={styles.gradeBadge}>
+                      <Text style={styles.gradeText}>{item.grade}</Text>
+                    </View>
                   </View>
                 </View>
-              </View>
+              ))
             )}
-          />
-        </>
-      )}
+          </>
+        )}
+      </ScrollView>
+
+      {/* 5. Bottom Tab Navigation Bar */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentHome')}>
+          <Text style={styles.tabIcon}>🏠</Text>
+          <Text style={styles.tabLabel}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentProfile')}>
+          <Text style={styles.tabIcon}>👤</Text>
+          <Text style={styles.tabLabel}>Profile</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
+          <Text style={styles.tabIcon}>📊</Text>
+          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Academics</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>
+          <Text style={styles.tabIcon}>🔔</Text>
+          <Text style={styles.tabLabel}>Alerts</Text>
+        </TouchableOpacity>
+      </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={userName}
+      />
     </View>
   );
 }
@@ -216,4 +269,56 @@ const styles = StyleSheet.create({
   gradeText: { color: '#4ade80', fontSize: 12, fontWeight: '700' },
   emptyText: { color: '#888', textAlign: 'center', marginTop: 40 },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  topBar: {
+    height: 60,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2d35',
+  },
+  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  avatarMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollContainer: { flex: 1, padding: 16 },
+  tabBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 64,
+    backgroundColor: '#1c1f26',
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#2a2d35',
+  },
+  tabItem: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tabItemActive: {
+    borderTopWidth: 2,
+    borderTopColor: '#3b82f6',
+  },
+  tabIcon: { fontSize: 20, marginBottom: 2 },
+  tabLabel: { fontSize: 10, color: '#888' },
+  tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
 });

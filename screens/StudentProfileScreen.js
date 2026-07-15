@@ -19,11 +19,13 @@ import {
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
+import GlassMenu from '../components/GlassMenu';
 
 export default function StudentProfileScreen({ route, navigation, onBack }) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [menuVisible, setMenuVisible] = useState(false);
 
   // Profile data state
   const [profile, setProfile] = useState({
@@ -46,6 +48,20 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
   useEffect(() => {
     loadProfileData();
   }, []);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: 'My Profile',
+      headerRight: () => (
+        <TouchableOpacity
+          style={styles.avatarHeaderBtn}
+          onPress={() => setMenuVisible(true)}
+        >
+          <Text style={styles.avatarMiniText}>{(profile.fullName || 'U').charAt(0)}</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, profile.fullName]);
 
   async function loadProfileData() {
     setLoading(true);
@@ -113,13 +129,12 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
 
-      await safeQuery(
-        supabase
-          .from('profiles')
-          .update({ phone: phoneInput.trim() || null })
-          .eq('id', user.id)
-      );
+      const { error } = await supabase
+        .from('profiles')
+        .update({ phone: phoneInput.trim() })
+        .eq('id', user.id);
 
+      if (error) throw error;
       setProfile((prev) => ({ ...prev, phone: phoneInput.trim() }));
       Alert.alert('Success', 'Phone number updated successfully.');
     } catch (err) {
@@ -129,8 +144,8 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
     }
   }
 
-  function toggleSection(section) {
-    setExpandedSection(expandedSection === section ? null : section);
+  function toggleSection(sectionName) {
+    setExpandedSection(expandedSection === sectionName ? null : sectionName);
   }
 
   function handleBack() {
@@ -154,21 +169,7 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
       style={{ flex: 1, backgroundColor: '#0f1115' }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* 1. Header & Navigation (Condensed Top Bar) */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => Alert.alert('Menu', 'Single Hamburger Menu (☰) clicked')}>
-          <Text style={styles.hamburger}>☰</Text>
-        </TouchableOpacity>
-        <View style={styles.logoRow}>
-          <Text style={styles.logoBadge}>🎓</Text>
-          <Text style={styles.logoText}>SNU PORTAL</Text>
-        </View>
-        <View style={styles.avatarMini}>
-          <Text style={styles.avatarMiniText}>{profile.fullName.charAt(0)}</Text>
-        </View>
-      </View>
-
-      <ScrollView style={styles.scrollContainer} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 100 }}>
         {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
         {/* 2. Primary Hero Card ("Quick Info" Header) */}
@@ -280,6 +281,12 @@ export default function StudentProfileScreen({ route, navigation, onBack }) {
           <Text style={styles.tabLabel}>Alerts</Text>
         </TouchableOpacity>
       </View>
+
+      <GlassMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        userName={profile.fullName}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -296,10 +303,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#2a2d35',
   },
-  hamburger: { fontSize: 24, color: '#fff' },
-  logoRow: { flexDirection: 'row', alignItems: 'center' },
-  logoBadge: { fontSize: 20, marginRight: 6 },
-  logoText: { color: '#fff', fontWeight: '800', fontSize: 15, letterSpacing: 0.5 },
+  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
   avatarMini: {
     width: 32,
     height: 32,
@@ -440,4 +444,13 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 10, color: '#888' },
   tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
   error: { color: '#ff6b6b', textAlign: 'center', marginBottom: 12 },
+  avatarHeaderBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarMiniText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });
