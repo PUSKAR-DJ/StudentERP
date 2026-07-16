@@ -41,7 +41,7 @@ export default class ErrorBoundary extends React.Component {
                 <Text style={styles.errorTitle}>Error Signature:</Text>
                 <ScrollView style={styles.scrollBox} nestedScrollEnabled>
                   <Text style={styles.errorText}>{this.state.error.toString()}</Text>
-                  {this.state.errorInfo && (
+                  {__DEV__ && this.state.errorInfo && (
                     <Text style={styles.stackText}>{this.state.errorInfo.componentStack}</Text>
                   )}
                 </ScrollView>

@@ -9,13 +9,15 @@ import {
   TouchableOpacity,
   StyleSheet,
   Share,
+  Linking,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function AccountsReceiptScreen({ route, feeId: propFeeId }) {
+export default function AccountsReceiptScreen({ route, feeId: propFeeId, receiptId: propReceiptId }) {
   const feeId = propFeeId || route?.params?.feeId;
+  const receiptId = propReceiptId || route?.params?.receiptId;
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -23,22 +25,37 @@ export default function AccountsReceiptScreen({ route, feeId: propFeeId }) {
 
   useEffect(() => {
     loadReceiptDetails();
-  }, [feeId]);
+  }, [feeId, receiptId]);
 
   async function loadReceiptDetails() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      // 1. Fetch fee record with session details
+      // If a receiptId provided, load that receipt. Otherwise, load latest receipt for the feeId
+      let receiptRow = null;
+      if (receiptId) {
+        receiptRow = await safeQuery(
+          supabase.from('fee_receipts').select('id, fee_id, receipt_no, amount_paid, payment_mode, notes, created_by, created_at').eq('id', receiptId).single()
+        );
+      } else if (feeId) {
+        const rows = await safeQuery(
+          supabase.from('fee_receipts').select('id, fee_id, receipt_no, amount_paid, payment_mode, notes, created_by, created_at').eq('fee_id', feeId).order('created_at', { ascending: false }).limit(1)
+        );
+        receiptRow = (rows || [])[0] || null;
+      }
+
+      if (!receiptRow) throw new Error('Receipt not found.');
+
+      // Fetch fee record
       const fee = await safeQuery(
         supabase
           .from('fees')
           .select('id, student_id, session_id, amount_due, amount_paid, status, updated_at, sessions(year, term)')
-          .eq('id', feeId)
+          .eq('id', receiptRow.fee_id)
           .single()
       );
 
-      // 2. Fetch student name, roll number and total fees/per sem fee configuration
+      // Fetch student name, roll number and total fees/per sem fee configuration
       const [profile, studentSession, studentFees] = await Promise.all([
         safeQuery(supabase.from('profiles').select('full_name, org_user_id').eq('id', fee.student_id).single()),
         safeQuery(
@@ -53,18 +70,21 @@ export default function AccountsReceiptScreen({ route, feeId: propFeeId }) {
       ]);
 
       setReceiptData({
-        receiptNo: `REC-2026-${100000 + parseInt(fee.id)}`,
+        receiptNo: receiptRow.receipt_no,
         studentName: profile.full_name,
         rollNo: studentSession?.roll_no || profile.org_user_id || 'N/A',
         department: studentSession?.departments?.name || 'N/A',
         session: `${fee.sessions.term} ${fee.sessions.year}`,
         amountDue: parseFloat(fee.amount_due).toFixed(2),
-        amountPaid: parseFloat(fee.amount_paid).toFixed(2),
+        amountPaid: parseFloat(receiptRow.amount_paid).toFixed(2),
         balance: (parseFloat(fee.amount_due) - parseFloat(fee.amount_paid)).toFixed(2),
         totalFees: parseFloat(studentFees?.courses?.total_fees || 0).toFixed(2),
         feesPerSem: parseFloat(studentFees?.courses?.fees_per_sem || 0).toFixed(2),
         status: fee.status,
-        date: new Date(fee.updated_at).toLocaleString(),
+        date: new Date(receiptRow.created_at).toLocaleString(),
+        paymentMode: receiptRow.payment_mode,
+        notes: receiptRow.notes,
+        receiptId: receiptRow.id,
       });
     } catch (err) {
       setErrorMsg(err.message || 'Failed to generate receipt.');
@@ -77,7 +97,7 @@ export default function AccountsReceiptScreen({ route, feeId: propFeeId }) {
     if (!receiptData) return;
     try {
       await Share.share({
-        message: `Student ERP Fee Receipt\n-----------------------\nReceipt No: ${receiptData.receiptNo}\nStudent: ${receiptData.studentName} (${receiptData.rollNo})\nSession: ${receiptData.session}\nTotal Course Fee Set: ₹${receiptData.totalFees}\nSemester Fee Set: ₹${receiptData.feesPerSem}\nAmount Paid: ₹${receiptData.amountPaid}\nOutstanding Balance: ₹${receiptData.balance}\nStatus: ${receiptData.status.toUpperCase()}\nDate: ${receiptData.date}`,
+        message: `Student ERP Fee Receipt\n-----------------------\nReceipt No: ${receiptData.receiptNo}\nStudent: ${receiptData.studentName} (${receiptData.rollNo})\nSession: ${receiptData.session}\nAmount Paid: ₹${receiptData.amountPaid}\nOutstanding Balance: ₹${receiptData.balance}\nStatus: ${receiptData.status.toUpperCase()}\nPayment Mode: ${receiptData.paymentMode || 'N/A'}\nNotes: ${receiptData.notes || ''}\nDate: ${receiptData.date}\nReceipt ID: ${receiptData.receiptId}`,
       });
     } catch (error) {
       console.log('Share error:', error.message);
@@ -182,6 +202,17 @@ export default function AccountsReceiptScreen({ route, feeId: propFeeId }) {
       {/* Share / PDF trigger buttons */}
       <TouchableOpacity style={styles.shareButton} onPress={handleShareReceipt}>
         <Text style={styles.shareText}>📤 Share Receipt</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.shareButton, { backgroundColor: '#10b981', marginTop: 12 }]}
+        onPress={() => {
+          // Open the server-rendered printable HTML receipt. Requires the server function 'create-receipt-html' to be deployed.
+          const url = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/create-receipt-html?receipt_id=${receiptData.receiptId}`;
+          Linking.openURL(url).catch((e) => console.log('Failed to open receipt URL', e));
+        }}
+      >
+        <Text style={styles.shareText}>🖨️ Open Printable Receipt</Text>
       </TouchableOpacity>
     </View>
   );

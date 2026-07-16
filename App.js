@@ -11,12 +11,13 @@
 // button can escape it.
 
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, AppState } from 'react-native';
+import { View, StyleSheet, AppState, Platform, Text } from 'react-native';
 import ActivityIndicator from './lib/SafeIndicator';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from './lib/supabaseClient';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import ErrorBoundary from './components/ErrorBoundary';
 
 // Screens imports
@@ -59,6 +60,7 @@ import AccountsReceiptScreen from './screens/AccountsReceiptScreen';
 import HeadHomeScreen from './screens/HeadHomeScreen';
 
 const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
 
 const screenOptions = {
   headerStyle: { backgroundColor: '#0f1115' },
@@ -67,13 +69,130 @@ const screenOptions = {
   contentStyle: { backgroundColor: '#0f1115' },
 };
 
+const studentTabIcons = {
+  StudentHome: '🏠',
+  StudentResults: '📝',
+  StudentProfile: '👤',
+  StudentAlerts: '🔔',
+};
+
+const facultyTabIcons = {
+  FacultyHome: '🏠',
+  FacultyAlerts: '🔔',
+  FacultyProfile: '👤',
+};
+
+function StudentTabs({ route }) {
+  const { userId, fullName } = route.params || {};
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerStyle: screenOptions.headerStyle,
+        headerTintColor: screenOptions.headerTintColor,
+        headerTitleStyle: screenOptions.headerTitleStyle,
+        contentStyle: screenOptions.contentStyle,
+        tabBarStyle: {
+          backgroundColor: '#1c1f26',
+          borderTopColor: '#2a2d35',
+          borderTopWidth: 1,
+          height: 64,
+          paddingBottom: Platform.OS === 'ios' ? 12 : 0,
+        },
+        tabBarActiveTintColor: '#3b82f6',
+        tabBarInactiveTintColor: '#888',
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
+        tabBarIcon: ({ color }) => (
+          <Text style={{ color, fontSize: 18 }}>
+            {studentTabIcons[route.name] || '•'}
+          </Text>
+        ),
+      })}
+    >
+      <Tab.Screen
+        name="StudentHome"
+        component={StudentHomeScreen}
+        options={{ title: 'Home' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Tab.Screen
+        name="StudentResults"
+        component={StudentResultsScreen}
+        options={{ title: 'Academics' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Tab.Screen
+        name="StudentProfile"
+        component={StudentProfileScreen}
+        options={{ title: 'Profile' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Tab.Screen
+        name="StudentAlerts"
+        component={StudentAlertsScreen}
+        options={{ title: 'Alerts' }}
+        initialParams={{ userId, fullName }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+function FacultyTabs({ route }) {
+  const { userId, fullName } = route.params || {};
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerStyle: screenOptions.headerStyle,
+        headerTintColor: screenOptions.headerTintColor,
+        headerTitleStyle: screenOptions.headerTitleStyle,
+        contentStyle: screenOptions.contentStyle,
+        tabBarStyle: {
+          backgroundColor: '#1c1f26',
+          borderTopColor: '#2a2d35',
+          borderTopWidth: 1,
+          height: 64,
+          paddingBottom: Platform.OS === 'ios' ? 12 : 0,
+        },
+        tabBarActiveTintColor: '#3b82f6',
+        tabBarInactiveTintColor: '#888',
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
+        tabBarIcon: ({ color }) => (
+          <Text style={{ color, fontSize: 18 }}>
+            {facultyTabIcons[route.name] || '•'}
+          </Text>
+        ),
+      })}
+    >
+      <Tab.Screen
+        name="FacultyHome"
+        component={FacultyHomeScreen}
+        options={{ title: 'Home' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Tab.Screen
+        name="FacultyAlerts"
+        component={FacultyAlertsScreen}
+        options={{ title: 'Notifications' }}
+        initialParams={{ userId, fullName }}
+      />
+      <Tab.Screen
+        name="FacultyProfile"
+        component={FacultyProfileScreen}
+        options={{ title: 'Profile' }}
+        initialParams={{ userId, fullName }}
+      />
+    </Tab.Navigator>
+  );
+}
+
 function StudentStack({ userId, fullName }) {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen
-        name="StudentHome"
-        component={StudentHomeScreen}
-        options={{ title: 'Student Dashboard' }}
+        name="StudentTabs"
+        component={StudentTabs}
+        options={{ headerShown: false }}
         initialParams={{ userId, fullName }}
       />
       <Stack.Screen
@@ -82,24 +201,9 @@ function StudentStack({ userId, fullName }) {
         options={{ title: 'My Attendance' }}
       />
       <Stack.Screen
-        name="StudentResults"
-        component={StudentResultsScreen}
-        options={{ title: 'Exam Results' }}
-      />
-      <Stack.Screen
         name="StudentFees"
         component={StudentFeesScreen}
         options={{ title: 'Fee Status' }}
-      />
-      <Stack.Screen
-        name="StudentProfile"
-        component={StudentProfileScreen}
-        options={{ title: 'My Profile' }}
-      />
-      <Stack.Screen
-        name="StudentAlerts"
-        component={StudentAlertsScreen}
-        options={{ title: 'Notifications' }}
       />
     </Stack.Navigator>
   );
@@ -392,52 +496,24 @@ function AppContent() {
     );
   }
 
+  let roleContent = null;
+
   if (role === 'student') {
-    return (
-      <NavigationContainer>
-        <StudentStack userId={session.user.id} fullName={profile?.full_name} />
-      </NavigationContainer>
-    );
+    roleContent = <StudentStack userId={session.user.id} fullName={profile?.full_name} />;
+  } else if (role === 'faculty') {
+    roleContent = <FacultyStack userId={session.user.id} fullName={profile?.full_name} />;
+  } else if (role === 'admin') {
+    roleContent = <AdminStack fullName={profile?.full_name} />;
+  } else if (role === 'exam_cell') {
+    roleContent = <ExamCellStack userId={session.user.id} fullName={profile?.full_name} />;
+  } else if (role === 'accounts') {
+    roleContent = <AccountsStack userId={session.user.id} fullName={profile?.full_name} />;
+  } else if (role === 'head') {
+    roleContent = <HeadStack fullName={profile?.full_name} />;
   }
 
-  if (role === 'faculty') {
-    return (
-      <NavigationContainer>
-        <FacultyStack userId={session.user.id} fullName={profile?.full_name} />
-      </NavigationContainer>
-    );
-  }
-
-  if (role === 'admin') {
-    return (
-      <NavigationContainer>
-        <AdminStack fullName={profile?.full_name} />
-      </NavigationContainer>
-    );
-  }
-
-  if (role === 'exam_cell') {
-    return (
-      <NavigationContainer>
-        <ExamCellStack userId={session.user.id} fullName={profile?.full_name} />
-      </NavigationContainer>
-    );
-  }
-
-  if (role === 'accounts') {
-    return (
-      <NavigationContainer>
-        <AccountsStack userId={session.user.id} fullName={profile?.full_name} />
-      </NavigationContainer>
-    );
-  }
-
-  if (role === 'head') {
-    return (
-      <NavigationContainer>
-        <HeadStack fullName={profile?.full_name} />
-      </NavigationContainer>
-    );
+  if (roleContent) {
+    return <NavigationContainer>{roleContent}</NavigationContainer>;
   }
 
   return <HomePlaceholder role={role} fullName={profile?.full_name} />;

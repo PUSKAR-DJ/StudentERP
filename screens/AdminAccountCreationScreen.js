@@ -21,6 +21,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   BackHandler,
+  Modal,
 } from 'react-native';
 import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
@@ -62,9 +63,10 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState('student');
+  const [orgUserIdTouched, setOrgUserIdTouched] = useState(false);
+  const [showCoursePicker, setShowCoursePicker] = useState(false);
 
   // Student-specific
-  const [studentDeptId, setStudentDeptId] = useState(null);
   const [studentSessionId, setStudentSessionId] = useState(null);
   const [rollNo, setRollNo] = useState('');
   const [courses, setCourses] = useState([]);
@@ -85,6 +87,17 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
   useEffect(() => {
     loadLookups();
   }, []);
+
+  useEffect(() => {
+    if (orgUserIdTouched) return;
+    if (role === 'student' && rollNo.trim()) {
+      setOrgUserId(rollNo.trim());
+      return;
+    }
+    if (role === 'faculty' && employeeId.trim()) {
+      setOrgUserId(employeeId.trim());
+    }
+  }, [role, rollNo, employeeId, orgUserIdTouched]);
 
   async function loadLookups() {
     try {
@@ -119,13 +132,12 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
     setEmail('');
     setPassword('');
     setOrgUserId('');
+    setOrgUserIdTouched(false);
     setFullName('');
     setPhone('');
     setRole('student');
-    setStudentDeptId(null);
+    setStudentSessionId(null);
     setRollNo('');
-    setTotalFees('0');
-    setFeesPerSem('0');
     setEmployeeId('');
     setFacultyDeptIds([]);
   }
@@ -149,8 +161,10 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
   async function handleSubmit() {
     setErrorMsg(null);
 
+    const finalOrgUserId = orgUserId.trim() || (role === 'student' ? rollNo.trim() : role === 'faculty' ? employeeId.trim() : '');
+
     // 1. Mandatory presence check
-    if (!email.trim() || !password || !orgUserId.trim() || !fullName.trim()) {
+    if (!email.trim() || !password || !finalOrgUserId || !fullName.trim()) {
       setErrorMsg('Email, password, org user ID, and full name are all required.');
       return;
     }
@@ -163,8 +177,8 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
     }
 
     // 3. Password strength check
-    if (password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+    if (password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters long.');
       return;
     }
 
@@ -210,7 +224,7 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
         {
           email: email.trim(),
           password,
-          org_user_id: orgUserId.trim(),
+          org_user_id: finalOrgUserId,
           full_name: fullName.trim(),
           phone: phone.trim() || null,
           role,
@@ -298,7 +312,7 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
           continue;
         }
 
-        const [emailVal, pwdVal, orgIdVal, nameVal, roleVal, phoneVal] = parts;
+        const [emailVal, pwdVal, orgIdVal, nameVal, roleVal, phoneVal, rollNoVal] = parts;
 
         // Validation
         if (!emailVal || !pwdVal || !orgIdVal || !nameVal || !roleVal) {
@@ -306,6 +320,16 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
             line: i + 1,
             status: 'error',
             msg: `Skipped line ${i + 1}: Null values in required fields`,
+          });
+          setBulkProgress([...progress]);
+          continue;
+        }
+
+        if (pwdVal.length < 8) {
+          progress.push({
+            line: i + 1,
+            status: 'error',
+            msg: `Line ${i + 1}: Password must be at least 8 characters long`,
           });
           setBulkProgress([...progress]);
           continue;
@@ -339,6 +363,17 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
           if (roleVal.toLowerCase() === 'student') {
             const chosenCourse = courses.find((c) => c.id === selectedCourseId);
             const resolvedDeptId = chosenCourse?.department_id;
+            const resolvedRollNo = (rollNoVal || orgIdVal).trim();
+
+            if (!resolvedRollNo) {
+              progress.push({
+                line: i + 1,
+                status: 'error',
+                msg: `Line ${i + 1}: Missing student roll number. Add a seventh CSV column or reuse org_user_id as roll number.`,
+              });
+              setBulkProgress([...progress]);
+              continue;
+            }
 
             if (resolvedDeptId) {
               await callEdgeFunction(
@@ -347,7 +382,7 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
                   user_id: created.user_id,
                   admission_session_id: studentSessionId,
                   department_id: resolvedDeptId,
-                  roll_no: orgIdVal,
+                  roll_no: resolvedRollNo,
                   course_id: selectedCourseId,
                 },
                 accessToken
@@ -515,24 +550,21 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
                 {courses.length === 0 ? (
                   <Text style={styles.hintText}>No courses registered. Seed them first.</Text>
                 ) : (
-                  <View style={styles.pillRow}>
-                    {courses.map((c) => (
-                      <TouchableOpacity
-                        key={c.id}
-                        style={[styles.pill, selectedCourseId === c.id && styles.pillActive]}
-                        onPress={() => setSelectedCourseId(c.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.pillText,
-                            selectedCourseId === c.id && styles.pillTextActive,
-                          ]}
-                        >
-                          {c.degree} ({c.name})
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
+                  <>
+                    <TouchableOpacity
+                      style={[styles.input, styles.dropdownButton]}
+                      onPress={() => setShowCoursePicker(true)}
+                    >
+                      <Text style={styles.dropdownButtonText}>
+                        {courses.find((c) => c.id === selectedCourseId)
+                          ? `${courses.find((c) => c.id === selectedCourseId).degree} (${courses.find((c) => c.id === selectedCourseId).name})`
+                          : 'Choose a course allocation'}
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={styles.hintText}>
+                      Select the academic program that determines the student's department and curriculum.
+                    </Text>
+                  </>
                 )}
               </>
             )}
@@ -587,7 +619,7 @@ export default function AdminAccountCreationScreen({ route, navigation }) {
           <>
             <Text style={styles.label}>CSV Input Data</Text>
             <Text style={styles.hintText}>
-              Format: email, temporary_password, org_user_id, full_name, role, phone (optional)
+              Format: email, temporary_password, org_user_id, full_name, role, phone (optional), roll_no (optional)
               {"\n"}Note: Student roles will automatically assign to the currently selected Admission Session and Course Allocation below.
             </Text>
 

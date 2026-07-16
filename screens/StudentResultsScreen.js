@@ -161,11 +161,11 @@ export default function StudentResultsScreen({ route, navigation }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0f1115' }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 100 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }}>
         <Text style={styles.title}>My Exam Results</Text>
-
+ 
         {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
-
+ 
         {sessions.length === 0 ? (
           <Text style={styles.emptyText}>No results published yet.</Text>
         ) : (
@@ -184,7 +184,7 @@ export default function StudentResultsScreen({ route, navigation }) {
                 </TouchableOpacity>
               ))}
             </View>
-
+ 
             {/* Results List */}
             {activeResults.length === 0 ? (
               <Text style={styles.emptyText}>No results for this session.</Text>
@@ -207,27 +207,7 @@ export default function StudentResultsScreen({ route, navigation }) {
           </>
         )}
       </ScrollView>
-
-      {/* 5. Bottom Tab Navigation Bar */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentHome')}>
-          <Text style={styles.tabIcon}>🏠</Text>
-          <Text style={styles.tabLabel}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentProfile')}>
-          <Text style={styles.tabIcon}>👤</Text>
-          <Text style={styles.tabLabel}>Profile</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
-          <Text style={styles.tabIcon}>📝</Text>
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Academics</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>
-          <Text style={styles.tabIcon}>🔔</Text>
-          <Text style={styles.tabLabel}>Alerts</Text>
-        </TouchableOpacity>
-      </View>
-
+ 
       <GlassMenu
         visible={menuVisible}
         onClose={() => setMenuVisible(false)}
@@ -303,27 +283,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   scrollContainer: { flex: 1, padding: 16 },
-  tabBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 64,
-    backgroundColor: '#1c1f26',
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#2a2d35',
-  },
-  tabItem: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  tabItemActive: {
-    borderTopWidth: 2,
-    borderTopColor: '#3b82f6',
-  },
-  tabIcon: { fontSize: 20, marginBottom: 2 },
-  tabLabel: { fontSize: 10, color: '#888' },
-  tabLabelActive: { color: '#3b82f6', fontWeight: '700' },
 });

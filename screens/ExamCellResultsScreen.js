@@ -26,20 +26,12 @@ import ActivityIndicator from '../lib/SafeIndicator';
 import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 
-export default function ExamCellResultsScreen({ route, navigation, userId: propUserId, onBack }) {
+export default function ExamCellResultsScreen({ route, userId: propUserId }) {
   const userId = propUserId || route?.params?.userId;
 
   const [step, setStep] = useState('scope'); // 'scope' | 'subject' | 'marks'
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-
-  function handleBack() {
-    if (typeof onBack === 'function') {
-      onBack();
-    } else if (navigation && typeof navigation.goBack === 'function') {
-      navigation.goBack();
-    }
-  }
 
   const [departments, setDepartments] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -54,6 +46,7 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
   const [originalEntries, setOriginalEntries] = useState({}); // tracker to detect corrections to published rows
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [studentSearch, setStudentSearch] = useState('');
 
   // CSV Importer State
   const [showCsvImport, setShowCsvImport] = useState(false);
@@ -170,9 +163,10 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
   }
 
   function updateEntry(studentId, field, value) {
+    const normalizedValue = field === 'grade' ? value.toUpperCase() : value;
     setEntriesByStudent((prev) => ({
       ...prev,
-      [studentId]: { ...prev[studentId], [field]: value },
+      [studentId]: { ...prev[studentId], [field]: normalizedValue },
     }));
   }
 
@@ -240,6 +234,17 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
         }
       }
     });
+
+    const invalidMark = changedRows.find((row) => {
+      if (row.marks === '') return false;
+      const value = Number(row.marks);
+      return !Number.isFinite(value) || value < 0 || value > 100;
+    });
+
+    if (invalidMark) {
+      setErrorMsg('Marks must be a number from 0 to 100.');
+      return;
+    }
 
     if (changedRows.length === 0) {
       Alert.alert('No Changes', 'There are no modified marks to save.');
@@ -311,11 +316,18 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
     setPublishing(true);
     setErrorMsg(null);
     try {
+      const studentIds = students.map((student) => student.student_id);
+      if (studentIds.length === 0) {
+        setErrorMsg('There are no students in the selected department and session.');
+        return;
+      }
+
       const { error } = await supabase
         .from('results')
         .update({ is_published: true, published_at: new Date().toISOString() })
         .eq('session_id', sessionId)
         .eq('subject_code', selectedSubject.subject_code)
+        .in('student_id', studentIds)
         .eq('is_published', false);
 
       if (error) throw error;
@@ -338,14 +350,21 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
   }
 
   if (step === 'marks') {
+    const filteredStudents = studentSearch.trim()
+      ? students.filter((student) => {
+          const query = studentSearch.trim().toLowerCase();
+          return student.full_name.toLowerCase().includes(query) || student.roll_no.toLowerCase().includes(query);
+        })
+      : students;
+
     return (
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.container}>
-          <TouchableOpacity onPress={() => setStep('subject')}>
-            <Text style={styles.backLink}>{'< Back to subjects'}</Text>
+          <TouchableOpacity style={styles.changeStepButton} onPress={() => setStep('subject')}>
+            <Text style={styles.changeStepText}>Change subject</Text>
           </TouchableOpacity>
 
           <View style={styles.headerRow}>
@@ -362,6 +381,18 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
           </View>
 
           {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+
+          <Text style={styles.filterSummary}>
+            {departments.find((department) => department.id === deptId)?.code || 'Department'} · {sessions.find((session) => session.id === sessionId)?.term || 'Session'} {sessions.find((session) => session.id === sessionId)?.year || ''}
+          </Text>
+          <TextInput
+            style={styles.searchInput}
+            value={studentSearch}
+            onChangeText={setStudentSearch}
+            placeholder="Search by student name or roll number…"
+            placeholderTextColor="#666"
+            autoCapitalize="none"
+          />
 
           {showCsvImport && (
             <View style={styles.csvCard}>
@@ -383,7 +414,7 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
           )}
 
           <FlatList
-            data={students}
+            data={filteredStudents}
             keyExtractor={(item) => item.student_id}
             ListEmptyComponent={<Text style={styles.emptyText}>No students in this department.</Text>}
             renderItem={({ item }) => {
@@ -480,8 +511,8 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
   if (step === 'subject') {
     return (
       <View style={styles.container}>
-        <TouchableOpacity onPress={() => setStep('scope')}>
-          <Text style={styles.backLink}>{'< Back'}</Text>
+        <TouchableOpacity style={styles.changeStepButton} onPress={() => setStep('scope')}>
+          <Text style={styles.changeStepText}>Change department or session</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Choose Subject</Text>
         {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
@@ -503,9 +534,6 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
   // step === 'scope'
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={handleBack}>
-        <Text style={styles.backLink}>{'< Back'}</Text>
-      </TouchableOpacity>
       <Text style={styles.title}>Result Entry</Text>
       {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
@@ -551,7 +579,18 @@ export default function ExamCellResultsScreen({ route, navigation, userId: propU
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f1115', padding: 20 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f1115' },
-  backLink: { color: '#3b82f6', fontSize: 14, marginBottom: 12 },
+  changeStepButton: { alignSelf: 'flex-start', paddingVertical: 4, marginBottom: 12 },
+  changeStepText: { color: '#3b82f6', fontSize: 14, fontWeight: '600' },
+  filterSummary: { color: '#888', fontSize: 12, marginBottom: 8 },
+  searchInput: {
+    backgroundColor: '#1c1f26',
+    color: '#fff',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    marginBottom: 12,
+  },
   title: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 2 },
   subtitle: { color: '#888', fontSize: 13, marginBottom: 16 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },

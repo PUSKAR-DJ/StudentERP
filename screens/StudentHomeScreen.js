@@ -105,10 +105,6 @@ export default function StudentHomeScreen({ route, navigation }) {
     }
   }
 
-  function goBack() {
-    setActiveScreen(null);
-  }
-
   if (loading) {
     return (
       <View style={styles.center}>
@@ -180,25 +176,6 @@ export default function StudentHomeScreen({ route, navigation }) {
         )}
       </ScrollView>
 
-      {/* 5. Bottom Tab Navigation Bar */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
-          <Text style={styles.tabIcon}>🏠</Text>
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentProfile')}>
-          <Text style={styles.tabIcon}>👤</Text>
-          <Text style={styles.tabLabel}>Profile</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.tabIcon}>📝</Text>
-          <Text style={styles.tabLabel}>Academics</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>
-          <Text style={styles.tabIcon}>🔔</Text>
-          <Text style={styles.tabLabel}>Alerts</Text>
-        </TouchableOpacity>
-      </View>
 
       <GlassMenu
         visible={menuVisible}

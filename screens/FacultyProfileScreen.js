@@ -222,22 +222,6 @@ export default function FacultyProfileScreen({ route, navigation }) {
         userName={profile.fullName}
         roleLabel="Faculty Account"
       />
-
-      {/* Bottom Navigation Bar */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('FacultyHome')}>
-          <Text style={styles.tabIcon}>🏠</Text>
-          <Text style={styles.tabLabel}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('FacultyAlerts')}>
-          <Text style={styles.tabIcon}>🔔</Text>
-          <Text style={styles.tabLabel}>Alerts</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
-          <Text style={styles.tabIcon}>👤</Text>
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Profile</Text>
-        </TouchableOpacity>
-      </View>
     </KeyboardAvoidingView>
   );
 }

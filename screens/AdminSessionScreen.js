@@ -24,7 +24,7 @@ import { supabase } from '../lib/supabaseClient';
 import { safeQuery } from '../lib/db';
 import GlassMenu from '../components/GlassMenu';
 
-const TERMS = ['Autumn', 'Spring', 'Summer'];
+const TERMS = ['Autumn', 'Spring'];
 
 export default function AdminSessionScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
@@ -127,7 +127,14 @@ export default function AdminSessionScreen({ route, navigation }) {
           supabase.from('sessions').update(payload).eq('id', editingId)
         );
       } else {
-        await safeQuery(supabase.from('sessions').insert(payload));
+        // Use server RPC to create session atomically and with admin check
+        const { data, error } = await supabase.rpc('create_session', {
+          _year: payload.year,
+          _term: payload.term,
+          _start_date: payload.start_date,
+          _end_date: payload.end_date,
+        });
+        if (error) throw error;
       }
       resetForm();
       await loadSessions();
@@ -142,18 +149,13 @@ export default function AdminSessionScreen({ route, navigation }) {
     setErrorMsg(null);
     try {
       if (item.is_current) {
-        // Un-mark current
+        // Un-mark current locally
         await safeQuery(
           supabase.from('sessions').update({ is_current: false }).eq('id', item.id)
         );
       } else {
-        // First un-mark all others, then mark this one
-        await safeQuery(
-          supabase.from('sessions').update({ is_current: false }).eq('is_current', true)
-        );
-        await safeQuery(
-          supabase.from('sessions').update({ is_current: true }).eq('id', item.id)
-        );
+        // Set current session via RPC (server will unmark others)
+        await safeQuery(supabase.rpc('set_current_session', { _session_id: item.id }));
       }
       await loadSessions();
     } catch (err) {

@@ -274,25 +274,6 @@ export default function StudentProfileScreen({ route, navigation }) {
         )}
       </ScrollView>
 
-      {/* 5. Bottom Tab Navigation Bar */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentHome')}>
-          <Text style={styles.tabIcon}>🏠</Text>
-          <Text style={styles.tabLabel}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
-          <Text style={styles.tabIcon}>👤</Text>
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Profile</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.tabIcon}>📝</Text>
-          <Text style={styles.tabLabel}>Academics</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentAlerts')}>
-          <Text style={styles.tabIcon}>🔔</Text>
-          <Text style={styles.tabLabel}>Alerts</Text>
-        </TouchableOpacity>
-      </View>
 
       <GlassMenu
         visible={menuVisible}

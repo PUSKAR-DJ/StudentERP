@@ -134,25 +134,6 @@ export default function StudentAlertsScreen({ navigation }) {
         />
       </View>
 
-      {/* Bottom Navigation Bar */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentHome')}>
-          <Text style={styles.tabIcon}>🏠</Text>
-          <Text style={styles.tabLabel}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentProfile')}>
-          <Text style={styles.tabIcon}>👤</Text>
-          <Text style={styles.tabLabel}>Profile</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => navigation.navigate('StudentResults')}>
-          <Text style={styles.tabIcon}>📝</Text>
-          <Text style={styles.tabLabel}>Academics</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tabItem, styles.tabItemActive]}>
-          <Text style={styles.tabIcon}>🔔</Text>
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Alerts</Text>
-        </TouchableOpacity>
-      </View>
 
       <GlassMenu
         visible={menuVisible}

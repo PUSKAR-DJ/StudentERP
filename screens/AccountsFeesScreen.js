@@ -59,6 +59,13 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
   const [correctionReason, setCorrectionReason] = useState('');
   const [pendingSavePayload, setPendingSavePayload] = useState(null);
 
+  // Payment Modal state
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState('Cash');
+  const [paymentNotes, setPaymentNotes] = useState('');
+  const [activePaymentStudent, setActivePaymentStudent] = useState(null);
+
   useEffect(() => {
     loadScopeOptions();
   }, []);
@@ -312,6 +319,69 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
     }
   }
 
+  // === Payment flow: open payment modal for a given student ===
+  function openPaymentModal(student) {
+    setActivePaymentStudent(student);
+    setPaymentAmount('');
+    setPaymentMode('Cash');
+    setPaymentNotes('');
+    setShowPaymentModal(true);
+  }
+
+  async function handleSubmitPayment() {
+    if (!activePaymentStudent) return;
+    const amt = parseFloat(paymentAmount);
+    if (!amt || amt <= 0) {
+      Alert.alert('Validation', 'Enter a valid payment amount.');
+      return;
+    }
+
+    setSaving(true);
+    setShowPaymentModal(false);
+    try {
+      const studentId = activePaymentStudent.student_id;
+      // Ensure fee record exists for this student+session
+      let feeId = entriesByStudent[studentId]?.id;
+      if (!feeId) {
+        // create a new fee row with amount_paid = 0
+        const insertResp = await safeQuery(
+          supabase.from('fees').insert({
+            student_id: studentId,
+            session_id: sessionId,
+            amount_due: parseFloat(entriesByStudent[studentId]?.amount_due || '0'),
+            amount_paid: 0,
+            status: 'due',
+            updated_by: userId,
+          }).select('id').single()
+        );
+        feeId = insertResp?.id;
+      }
+
+      // Call RPC to record payment and update fees atomically
+      const { data, error } = await supabase.rpc('record_fee_payment', {
+        _fee_id: feeId,
+        _amount: amt,
+        _payment_mode: paymentMode,
+        _notes: paymentNotes || null,
+      });
+
+      if (error) throw error;
+
+      const receiptId = data; // rpc returns receipt id
+      // Reload students and fees to refresh state
+      await loadStudentsAndFees();
+
+      // Navigate to receipt viewer
+      if (navigation) {
+        navigation.navigate('AccountsReceipt', { receiptId });
+      }
+    } catch (err) {
+      Alert.alert('Payment failed', err.message || 'Failed to record payment.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   // Filter students list based on Search Query
   const filteredStudents = searchQuery.trim()
     ? students.filter(
@@ -367,14 +437,19 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
                       <Text style={styles.studentName}>{item.full_name}</Text>
                       <Text style={styles.studentRoll}>{item.roll_no}</Text>
                     </View>
-                    {entry.id && (
-                      <TouchableOpacity
-                        style={styles.receiptButton}
-                        onPress={() => handleViewReceipt(entry.id)}
-                      >
-                        <Text style={styles.receiptButtonText}>🧾 Receipt</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <TouchableOpacity style={styles.payButton} onPress={() => openPaymentModal(item)}>
+                        <Text style={styles.payButtonText}>Record Payment</Text>
                       </TouchableOpacity>
-                    )}
+                      {entry.id && (
+                        <TouchableOpacity
+                          style={styles.receiptButton}
+                          onPress={() => handleViewReceipt(entry.id)}
+                        >
+                          <Text style={styles.receiptButtonText}>🧾 Receipt</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
 
                   {/* Admission Fees Configurations */}
@@ -481,6 +556,60 @@ export default function AccountsFeesScreen({ route, navigation, userId: propUser
               </View>
             </View>
           </Modal>
+
+          {/* Payment Modal */}
+          <Modal visible={showPaymentModal} transparent animationType="slide">
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <Text style={styles.modalTitle}>Record Payment</Text>
+                <Text style={styles.modalDesc}>Student: {activePaymentStudent?.full_name || ''} ({activePaymentStudent?.roll_no || ''})</Text>
+                <Text style={styles.label}>Amount (₹)</Text>
+                <TextInput
+                  style={styles.reasonInput}
+                  keyboardType="numeric"
+                  value={paymentAmount}
+                  onChangeText={setPaymentAmount}
+                  placeholder="e.g. 15000"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.label}>Payment Mode</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  {['Cash', 'Card', 'NEFT', 'UPI'].map((m) => (
+                    <TouchableOpacity
+                      key={m}
+                      style={[styles.pill, paymentMode === m && styles.pillActive]}
+                      onPress={() => setPaymentMode(m)}
+                    >
+                      <Text style={[styles.pillText, paymentMode === m && styles.pillTextActive]}>{m}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={[styles.label, { marginTop: 12 }]}>Notes (optional)</Text>
+                <TextInput
+                  style={[styles.reasonInput, { height: 50 }]}
+                  value={paymentNotes}
+                  onChangeText={setPaymentNotes}
+                  placeholder="e.g. Paid partial fee at counter"
+                  placeholderTextColor="#666"
+                />
+
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.modalCancel} onPress={() => setShowPaymentModal(false)}>
+                    <Text style={styles.modalCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalSave, !paymentAmount && styles.buttonDisabled]}
+                    disabled={!paymentAmount}
+                    onPress={handleSubmitPayment}
+                  >
+                    <Text style={styles.modalSaveText}>Record Payment</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+
         </View>
       </KeyboardAvoidingView>
     );
@@ -646,6 +775,10 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.5 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  payButton: { backgroundColor: '#10b981', borderRadius: 6, paddingVertical: 8, paddingHorizontal: 12, marginRight: 8 },
+  payButtonText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  editButton: { backgroundColor: '#374151', borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12 },
+  editButtonText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   // Modal overlay
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 20 },
   modalContent: { backgroundColor: '#1c1f26', borderRadius: 12, padding: 20 },
