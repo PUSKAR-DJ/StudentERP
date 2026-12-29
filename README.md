@@ -1,3 +1,7 @@
+![StudentERP — Mobile Academic ERP](./studenterp_banner.jpg)
+
+
+
 # StudentERP
 
 StudentERP is a role-based, mobile-first academic ERP for students, faculty, administrators, Examination Cell staff, Accounts staff, and institutional heads. It is an Expo/React Native application backed by Supabase Auth, PostgreSQL, Row Level Security (RLS), database functions, and Edge Functions.
